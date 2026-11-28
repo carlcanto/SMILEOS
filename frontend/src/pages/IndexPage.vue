@@ -33,7 +33,7 @@
         <div
           class="relative p-6 bg-slate-950/80 border border-emerald-500/30 rounded-3xl backdrop-blur-md shadow-[inset_0_0_20px_rgba(16,185,129,0.1)]">
 
-          <img src="/src/assets/LOGOSMILEOS.png" alt="SmileOS Logo"
+          <img src="~assets/LOGOSMILEOS.png" alt="SmileOS Logo"
             class="w-28 h-28 object-contain filter drop-shadow-[0_0_15px_rgba(6,182,212,0.3)] animate-[float_4s_ease-in-out_infinite]" />
           <!-- Línea de escaneo láser horizontal -->
           <div

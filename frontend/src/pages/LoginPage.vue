@@ -23,7 +23,7 @@
 
           <div
             class="relative w-20 h-20 bg-slate-950/80 border border-emerald-500/30 rounded-2xl backdrop-blur-md shadow-[inset_0_0_15px_rgba(16,185,129,0.1)] overflow-hidden">
-            <img src="/src/assets/LOGOSMILEOS.png" alt="SmileOS Logo"
+            <img src="~assets/LOGOSMILEOS.png" alt="SmileOS Logo"
               class="w-full h-full object-cover filter drop-shadow-[0_0_10px_rgba(6,182,212,0.3)]" />
           </div>
         </div>
