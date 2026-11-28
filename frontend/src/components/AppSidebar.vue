@@ -8,7 +8,7 @@
         <q-item class="q-mb-md q-mt-sm rounded-xl logo-section" style="padding: 12px;">
           <q-item-section avatar>
             <div class="logo-container">
-              <img src="/src/assets/LOGOSMILEOS.png" class="w-10 h-10 rounded-lg shadow-md" />
+              <img src="~assets/LOGOSMILEOS.png" class="w-10 h-10 rounded-lg shadow-md" />
             </div>
           </q-item-section>
 
