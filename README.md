@@ -28,8 +28,17 @@ docker compose -f docker-compose.local.yml run --rm api python -m app.cli create
 
 El último comando pide la contraseña del primer administrador (mínimo 10 caracteres).
 
-Abrir `http://localhost` (o el `HTTP_PORT` elegido). Comprobar la salud con
-`http://localhost/api/health/ready`.
+Abrir `http://localhost` (o el `HTTP_PORT` elegido) e iniciar sesión con el administrador creado.
+Comprobar la salud con `http://localhost/api/health/ready`.
+
+Verificación automática del despliegue (salud, inicio de sesión, renovación y cierre; requiere
+`bash` y `curl`):
+
+```bash
+VERIFY_EMAIL=admin@clinica.local VERIFY_PASSWORD='...' deploy/verify.sh http://localhost
+```
+
+El mismo script verifica la nube, apuntando a la dirección de la API de Render.
 
 ## Nube (presentación de la tesis)
 
@@ -65,7 +74,9 @@ npm install
 npx quasar dev
 ```
 
-Usuario de prueba del login provisional: `admin` / `admin`.
+El inicio de sesión usa la API del backend (correo y contraseña del usuario creado con
+`create-admin`). Con `quasar dev`, las peticiones a `/api` se reenvían a `127.0.0.1:8000`
+(`SMILEOS_API_URL` lo cambia). Detalle en [docs/integracion-frontend.md](docs/integracion-frontend.md).
 
 ## Documentación
 
@@ -74,8 +85,10 @@ Usuario de prueba del login provisional: `admin` / `admin`.
 - [ADR-0003 Cola en Postgres, sin Redis](docs/adr/0003-postgres-como-cola-sin-redis.md)
 - [ADR-0004 Autenticación propia](docs/adr/0004-autenticacion-propia-jwt-y-refresh-rotativo.md)
 - [ADR-0005 Esquema y administrador inicial en cualquier Supabase](docs/adr/0005-esquema-y-administrador-inicial-en-cualquier-supabase.md)
+- [ADR-0006 Integración del frontend con la API de sesión](docs/adr/0006-integracion-del-frontend-con-la-api-de-sesion.md)
+- [Integración del frontend con el backend](docs/integracion-frontend.md)
 - [Despliegue en la nube](docs/despliegue-nube.md)
-- [Bitácora S0](docs/sprints/S0.md) y [S1](docs/sprints/S1.md)
+- Bitácora: [S0](docs/sprints/S0.md), [S1](docs/sprints/S1.md) y [S1b](docs/sprints/S1b.md)
 
 ## Ramas
 

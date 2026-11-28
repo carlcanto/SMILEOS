@@ -12,6 +12,7 @@ export default defineConfig((/* ctx */) => {
     // --> boot files are part of "main.js"
     // https://v2.quasar.dev/quasar-cli-vite/boot-files
     boot: [
+      'session'
     ],
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#css
@@ -72,7 +73,15 @@ export default defineConfig((/* ctx */) => {
     // Full list of options: https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#devserver
     devServer: {
       // https: true,
-      open: true // opens browser window automatically
+      open: true, // opens browser window automatically
+      // En desarrollo (quasar dev) las peticiones a /api van al backend local; en Docker
+      // las reenvía nginx. Por defecto 127.0.0.1:8000 (uvicorn); se cambia con SMILEOS_API_URL.
+      proxy: {
+        '/api': {
+          target: process.env.SMILEOS_API_URL || 'http://127.0.0.1:8000',
+          changeOrigin: true
+        }
+      }
     },
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#framework

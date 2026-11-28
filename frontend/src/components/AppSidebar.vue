@@ -103,6 +103,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { logout as endSession } from 'src/services/session'
 
 const router = useRouter()
 const drawerOpen = ref(true)
@@ -120,7 +121,8 @@ const clinicoItems = [
   { label: 'Plan de Tratamiento', icon: 'assignment', to: '/dashboard/plan-tratamiento' },
 ]
 
-const logout = () => {
+const logout = async () => {
+  await endSession()
   router.push('/login')
 }
 </script>

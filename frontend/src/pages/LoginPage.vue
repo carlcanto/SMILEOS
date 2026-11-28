@@ -41,14 +41,14 @@
 
 
         <div class="space-y-1.5">
-          <label class="text-[10px] font-mono tracking-widest text-cyan-500/80 uppercase px-1">Identificador de
-            Usuario</label>
+          <label class="text-[10px] font-mono tracking-widest text-cyan-500/80 uppercase px-1">Correo
+            electrónico</label>
           <div class="relative group">
             <span
               class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-500 group-focus-within:text-cyan-400 transition-colors">
               👤
             </span>
-            <input v-model="username" type="text" placeholder="Ej. dr.garcia"
+            <input v-model="username" type="email" autocomplete="username" placeholder="correo@clinica.local"
               class="w-full pl-10 pr-4 py-3 bg-slate-900/50 border border-slate-800 rounded-xl text-slate-200 text-sm placeholder-slate-600 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 focus:bg-slate-900/80 transition-all font-sans"
               required />
           </div>
@@ -61,7 +61,7 @@
             🔒
           </span>
 
-          <input v-model="password" :type="showPassword ? 'text' : 'password'" placeholder="••••••••••••"
+          <input v-model="password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="••••••••••••"
             class="w-full pl-10 pr-12 py-3 bg-slate-900/50 border border-slate-800 rounded-xl text-slate-200 text-sm placeholder-slate-600 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 focus:bg-slate-900/80 transition-all font-sans"
             required />
 
@@ -71,13 +71,13 @@
           </button>
         </div>
 
-        <button type="submit"
+        <button type="submit" :disabled="loading"
           class="relative w-full mt-2 py-3 bg-gradient-to-r from-cyan-500 via-teal-500 to-emerald-500 text-slate-950 font-bold tracking-wider text-xs uppercase rounded-xl shadow-lg shadow-cyan-500/10 hover:shadow-cyan-500/20 active:scale-[0.99] transition-all duration-200 overflow-hidden group">
           <!-- Efecto de brillo interior al pasar el cursor -->
           <span
             class="absolute inset-0 w-full h-full bg-white/10 transform -skews-x-12 -translate-x-full group-hover:animate-[shine_0.75s_ease-out]"></span>
           <span class="relative z-10 flex items-center justify-center gap-2">
-            Iniciar Sesion
+            {{ loading ? 'Verificando...' : 'Iniciar Sesion' }}
           </span>
         </button>
       </form>
@@ -98,8 +98,11 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useQuasar } from 'quasar'
+import { ApiError, login } from 'src/services/session'
 
 const router = useRouter()
+const $q = useQuasar()
 
 // Variables reactivas para el formulario
 const username = ref('')
@@ -107,14 +110,24 @@ const password = ref('')
 
 // Control de visibilidad de la contraseña
 const showPassword = ref(false)
+const loading = ref(false)
 
-const handleLogin = () => {
-  // Mini backend local de prueba
-  if (username.value === 'admin' && password.value === 'admin') {
-    console.log('Credenciales válidas. Accediendo al sistema...')
+// Inicia sesión contra la API (POST /api/v1/auth/login).
+const handleLogin = async () => {
+  loading.value = true
+  try {
+    await login(username.value.trim(), password.value)
     router.push('/dashboard')
-  } else {
-    alert('Acceso Denegado: Credenciales de seguridad incorrectas.')
+  } catch (error) {
+    const message =
+      error instanceof ApiError && error.status === 0
+        ? error.message
+        : error instanceof ApiError && error.code === 'invalid_credentials'
+          ? 'Correo o contraseña incorrectos.'
+          : 'No se pudo iniciar sesión. Intente de nuevo.'
+    $q.notify({ type: 'negative', message })
+  } finally {
+    loading.value = false
   }
 }
 </script>

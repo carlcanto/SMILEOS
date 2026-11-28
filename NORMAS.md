@@ -15,8 +15,11 @@ https://claude.ai/artifact/FfctBmqCTqHycG4eZzWmPc
 - **Commits**: autor y firmante son `Carlos Canto <carloscanto04@gmail.com>`. Sin trailers
   `Co-Authored-By` ni `Claude-Session`, sin mencionar a Claude ni ninguna firma en commits,
   descripciones de pull request o código.
-- **Ramas**: `main` es la estable y no se toca. Se trabaja en `cc/dev`; cada función sale
-  de ella en una rama `cc/feat-<módulo>` y vuelve por pull request.
+- **Ramas**: `main` es la estable; solo recibe cambios por pull request desde `cc/dev`, con
+  el autor del frontend informado. Se trabaja en `cc/dev`; cada función sale de ella en una
+  rama `cc/feat-<módulo>` y vuelve por pull request. Una pantalla que no elaboró el autor del
+  frontend se mantiene en su rama `cc/feat-*` y no se promueve a `main` hasta que él la adopte
+  (ADR-0006). Los cambios que lleguen a `main` se incorporan de vuelta a `cc/dev` con una fusión.
 - **Antes de cada commit**, desde `backend/`: `uv run ruff check .`,
   `uv run ruff format --check .`, `uv run mypy app tests` y `uv run pytest`
   (cobertura mínima 80 %). Desde `frontend/`: `npm run lint`.
@@ -88,9 +91,14 @@ docker compose -f docker-compose.local.yml run --rm api python -m app.cli create
 
 ## Estado
 
-S0 (fundaciones), la preparación del despliegue en la nube (`docs/despliegue-nube.md`) y S1 (identidad: login con JWT y refresco rotativo, Argon2id, roles
-`admin`, `odontologo` y `recepcion`, gestión de usuarios, auditoría de solo inserción) están
-completos en el backend. Siguiente: S2 (pacientes), el primer módulo clínico, que sirve de
-plantilla para los demás. Pendientes abiertos: que el frontend use la API de sesión,
-confirmar con su autor el JWT propio y el enum de estados de cita, restablecimiento de
-contraseña, ejecutar el despliegue en la nube con las cuentas del autor (Supabase, Render y Vercel) y la lista de **[POR CONFIRMAR]** del documento de la tesis.
+S0 (fundaciones), la preparación del despliegue en la nube (`docs/despliegue-nube.md`), S1
+(identidad: login con JWT y refresco rotativo, Argon2id, roles `admin`, `odontologo` y
+`recepcion`, gestión de usuarios, auditoría de solo inserción) y S1b (el frontend inicia sesión
+contra la API; `deploy/verify.sh`) están completos. El perfil local funciona de punta a punta con
+inicio de sesión real; las pantallas del frontend sin módulo en el backend siguen usando datos
+locales del navegador. Siguiente: promover la base a `main`, ejecutar el despliegue en la nube y
+S2 (pacientes), el primer módulo clínico, que sirve de plantilla para los demás. Pendientes
+abiertos: confirmar con el autor del frontend dónde guardar el token de refresco y el enum de
+estados de cita, restablecimiento de contraseña, ejecutar el despliegue en la nube con las
+cuentas del autor (Supabase, Render y Vercel) y la lista de **[POR CONFIRMAR]** del documento
+de la tesis.
