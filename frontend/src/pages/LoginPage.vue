@@ -67,7 +67,20 @@
 
           <button type="button" @click="showPassword = !showPassword"
             class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-500 hover:text-cyan-400 transition-colors focus:outline-none select-none">
-            <q-icon :name="showPassword ? 'visibility' : 'visibility_off'" size="20px" />
+            <svg v-if="showPassword" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="20" height="20"
+              viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+              stroke-linejoin="round">
+              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            <svg v-else aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="20" height="20"
+              viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+              stroke-linejoin="round">
+              <path d="m3 3 18 18" />
+              <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+              <path d="M9.9 5.2A11 11 0 0 1 12 5c6.4 0 10 7 10 7a15 15 0 0 1-3.1 3.9" />
+              <path d="M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10 10 0 0 0 4-.8" />
+            </svg>
           </button>
         </div>
 
@@ -125,7 +138,11 @@ const handleLogin = async () => {
         : error instanceof ApiError && error.code === 'invalid_credentials'
           ? 'Correo o contraseña incorrectos.'
           : 'No se pudo iniciar sesión. Intente de nuevo.'
-    $q.notify({ type: 'negative', message })
+    $q.notify({
+      type: 'negative',
+      message,
+      icon: "img:data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4'/%3E%3Cpath d='M12 16h.01'/%3E%3C/svg%3E",
+    })
   } finally {
     loading.value = false
   }

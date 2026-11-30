@@ -67,6 +67,20 @@
 
         <q-separator class="q-my-md opacity-30 mx-4" />
 
+        <q-item v-if="hasRole('admin')" to="/dashboard/usuarios" clickable active-class="sidebar-active"
+          class="sidebar-item">
+          <q-item-section avatar>
+            <q-icon name="manage_accounts" size="22px" class="item-icon" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label class="text-sm font-semibold">Gestión de usuarios</q-item-label>
+          </q-item-section>
+          <q-tooltip v-if="miniState" anchor="center right" self="center left"
+            class="bg-[#e3bc50] text-black font-bold shadow-lg">
+            Gestión de usuarios
+          </q-tooltip>
+        </q-item>
+
         <!-- Reportes -->
         <q-item to="/dashboard/reportes" clickable active-class="sidebar-active" class="sidebar-item">
           <q-item-section avatar>
@@ -103,7 +117,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { logout as endSession } from 'src/services/session'
+import { hasRole, logout as endSession } from 'src/services/session'
 
 const router = useRouter()
 const drawerOpen = ref(true)

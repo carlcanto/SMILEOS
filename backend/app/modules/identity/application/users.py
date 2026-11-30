@@ -10,7 +10,7 @@ from app.modules.identity.application.ports import (
     RefreshTokenRepository,
     UserRepository,
 )
-from app.modules.identity.domain.entities import Role, User
+from app.modules.identity.domain.entities import Gender, Role, User
 from app.modules.identity.domain.password_policy import normalize_email, validate_password
 from app.shared.domain import DomainError, RequestContext
 from app.shared.ports import Clock, UnitOfWork
@@ -66,6 +66,7 @@ class CreateUser:
         full_name: str,
         password: str,
         roles: Iterable[Role],
+        gender: Gender | None = None,
         ctx: RequestContext,
         via: str = "api",
     ) -> User:
@@ -73,14 +74,18 @@ class CreateUser:
         validate_password(password, email=email)
         if await self._users.get_by_email(email) is not None:
             raise DomainError("email_already_exists", "Ya existe un usuario con ese correo.")
+        user_roles = frozenset(roles)
+        if Role.ODONTOLOGO in user_roles and gender is None:
+            raise DomainError("gender_required", "Selecciona el género del médico.")
         user = User(
             id=uuid4(),
             email=email,
             full_name=full_name.strip(),
             password_hash=await self._hasher.hash(password),
             is_active=True,
-            roles=frozenset(roles),
+            roles=user_roles,
             created_at=self._clock.now(),
+            gender=gender,
         )
         await self._users.add(user)
         await self._audit.record(
@@ -119,15 +124,27 @@ class UpdateUser:
         *,
         full_name: str | None,
         roles: frozenset[Role] | None,
+        gender: Gender | None = None,
         ctx: RequestContext,
     ) -> User:
         user = await self._users.get(user_id)
         if user is None:
             raise DomainError("user_not_found", USER_NOT_FOUND)
+        if (
+            roles is not None
+            and Role.ODONTOLOGO in roles
+            and Role.ODONTOLOGO not in user.roles
+            and gender is None
+            and user.gender is None
+        ):
+            raise DomainError("gender_required", "Selecciona el género del médico.")
         changed: list[str] = []
         if full_name is not None and full_name.strip() != user.full_name:
             user.full_name = full_name.strip()
             changed.append("full_name")
+        if gender is not None and gender != user.gender:
+            user.gender = gender
+            changed.append("gender")
         if roles is not None and roles != user.roles:
             if Role.ADMIN in user.roles and Role.ADMIN not in roles:
                 await _ensure_not_last_admin(self._users, user)

@@ -6,8 +6,8 @@
 ## Contexto
 
 El sistema guarda datos clínicos y corre en dos perfiles. En el perfil local no existe
-Supabase, así que la autenticación no puede depender de él. Hay tres roles fijos
-(`admin`, `odontologo`, `recepcion`) y un usuario puede tener más de uno.
+Supabase, así que la autenticación no puede depender de él. El catálogo incluye los roles
+`admin`, `odontologo`, `recepcion` y `soporte`; un usuario puede tener más de uno.
 
 ## Opciones consideradas
 
@@ -43,9 +43,9 @@ Supabase, así que la autenticación no puede depender de él. Hay tres roles fi
 
 ## Consecuencias
 
-- El frontend debe guardar los tokens, enviar `Authorization: Bearer` y renovar con
-  `/api/v1/auth/refresh` al recibir un 401. Dónde guardarlos (memoria, `localStorage`) y el
-  riesgo de XSS se deciden con el autor del frontend **[POR CONFIRMAR]**.
+- El frontend mantiene ambos tokens solo en memoria, envía `Authorization: Bearer` y renueva
+  con `/api/v1/auth/refresh` al recibir un 401. Al recargar la página, la persona debe iniciar
+  sesión de nuevo; así se evita restaurar automáticamente una sesión guardada en el navegador.
 - Dos pestañas que renuevan a la vez con el mismo token pueden disparar la detección de
   reuso y cerrar la sesión; el frontend debe serializar la renovación.
 - La limitación de intentos de inicio de sesión queda para el sprint de endurecimiento (S9).

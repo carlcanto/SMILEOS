@@ -5,7 +5,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.identity.domain.entities import RefreshToken, Role, User
+from app.modules.identity.domain.entities import Gender, RefreshToken, Role, User
 from app.modules.identity.infrastructure.orm import (
     RefreshTokenRecord,
     UserRecord,
@@ -24,6 +24,7 @@ def _to_user(record: UserRecord) -> User:
         roles=frozenset(Role(link.role_code) for link in record.role_links),
         created_at=record.created_at,
         last_login_at=record.last_login_at,
+        gender=Gender(record.gender) if record.gender else None,
     )
 
 
@@ -44,6 +45,7 @@ class SqlUserRepository:
             id=user.id,
             email=user.email,
             full_name=user.full_name,
+            gender=user.gender.value if user.gender else None,
             password_hash=user.password_hash,
             is_active=user.is_active,
             created_at=user.created_at,
@@ -70,6 +72,7 @@ class SqlUserRepository:
             raise LookupError(f"Usuario {user.id} no existe")
         record.email = user.email
         record.full_name = user.full_name
+        record.gender = user.gender.value if user.gender else None
         record.password_hash = user.password_hash
         record.is_active = user.is_active
         record.last_login_at = user.last_login_at
