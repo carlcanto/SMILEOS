@@ -13,6 +13,7 @@ from app.modules.identity.api.dependencies import (
 from app.modules.identity.api.schemas import (
     ChangePasswordRequest,
     CreateUserRequest,
+    DentistOut,
     LoginRequest,
     RefreshRequest,
     RoleOut,
@@ -38,6 +39,7 @@ router = APIRouter(prefix="/api/v1")
 auth = APIRouter(prefix="/auth", tags=["auth"])
 users = APIRouter(prefix="/users", tags=["users"])
 roles = APIRouter(prefix="/roles", tags=["users"])
+directory = APIRouter(prefix="/directory", tags=["directory"])
 
 
 @auth.post("/login")
@@ -120,6 +122,7 @@ async def create_user(
         full_name=body.full_name,
         password=body.password,
         roles=body.roles,
+        gender=body.gender,
         ctx=ctx,
     )
     return UserOut.from_user(user)
@@ -139,6 +142,7 @@ async def update_user(
         user_id,
         full_name=body.full_name,
         roles=frozenset(body.roles) if body.roles is not None else None,
+        gender=body.gender,
         ctx=ctx,
     )
     return UserOut.from_user(user)
@@ -169,6 +173,27 @@ async def list_roles(_: AdminUser) -> list[RoleOut]:
     return [RoleOut(code=role, description=ROLE_DESCRIPTIONS[role]) for role in Role]
 
 
+@directory.get("/dentists")
+async def list_dentists(_: CurrentUser, session: SessionDep) -> list[DentistOut]:
+    """Directorio activo de odontólogos para asignar citas a cualquier usuario autenticado."""
+    listing = make_list_users(session)
+    doctors: list[DentistOut] = []
+    page = 1
+    per_page = 100
+    while True:
+        users_page, total = await listing.execute(page=page, per_page=per_page, active=True)
+        doctors.extend(
+            DentistOut(id=user.id, full_name=user.full_name, gender=user.gender)
+            for user in users_page
+            if Role.ODONTOLOGO in user.roles and user.gender is not None
+        )
+        if page * per_page >= total:
+            break
+        page += 1
+    return doctors
+
+
 router.include_router(auth)
 router.include_router(users)
 router.include_router(roles)
+router.include_router(directory)

@@ -135,8 +135,10 @@ const collectedInPeriod = computed(() => paymentRows.value.reduce((sum, payment)
 const reasonRows = computed(() => {
   const totals = new Map()
   rangeAppointments.value.forEach((appointment) => {
-    const reason = appointment.reason || 'Sin motivo'
-    totals.set(reason, (totals.get(reason) || 0) + 1)
+    const selectedReasons = Array.isArray(appointment.reasons) && appointment.reasons.length
+      ? appointment.reasons.map((reason) => reason === 'Otro' ? appointment.otherReason || 'Otro' : reason)
+      : [appointment.reason || 'Sin motivo']
+    selectedReasons.forEach((reason) => totals.set(reason, (totals.get(reason) || 0) + 1))
   })
   return [...totals.entries()].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count).slice(0, 5)
 })
@@ -215,32 +217,8 @@ function updatePeriod(value) {
   showAllAppointments.value = false
 }
 
-function exportCsv() {
-  const rows = [
-    ['Fecha', 'Hora', 'Paciente', 'Cédula', 'Odontólogo', 'Motivo', 'Estado', 'Estimación USD'],
-    ...appointmentRows.value.map((appointment) => [
-      dateKey(appointment.start), formatTime(appointment.start), patientName(appointment), appointment.cedula || '',
-      appointment.dentistName || '', appointment.reason || '', statusInfo[appointment.status]?.label || appointment.status,
-      Number(appointment.estimatedPrice || 0).toFixed(2),
-    ]),
-    [],
-    ['Resumen financiero del periodo'],
-    ['Estimación de citas (USD)', activeAppointmentEstimate.value.toFixed(2)],
-    ['Presupuesto de fases creadas (USD)', planBudget.value.toFixed(2)],
-    ['Pagos registrados en el periodo (USD)', collectedInPeriod.value.toFixed(2)],
-    ['Saldo pendiente actual de planes (USD)', allPlanBalance.value.toFixed(2)],
-    [],
-    ['Fecha', 'Fase', 'Método de pago', 'Referencia', 'Monto USD'],
-    ...paymentRows.value.map((payment) => [payment.date, payment.phase, payment.method, payment.reference || '', Number(payment.amount || 0).toFixed(2)]),
-  ]
-  const csv = rows.map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(',')).join('\r\n')
-  const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `smileos-reporte-${range.value.start}-${range.value.end}.csv`
-  link.click()
-  URL.revokeObjectURL(url)
+function exportPdf() {
+  window.print()
 }
 
 function printReport() {
@@ -252,7 +230,7 @@ function printReport() {
   <q-page class="reports-page futuristic-bg q-pa-md q-pa-lg-lg">
     <section class="page-heading">
       <div><div class="eyebrow">Analítica clínica</div><h1>Reportes</h1><p>Resumen de actividad, agenda y finanzas de SmileOS.</p></div>
-      <div class="header-actions"><q-btn flat no-caps icon="print" label="Imprimir" class="secondary-action" @click="printReport" /><q-btn unelevated no-caps icon="download" label="Exportar CSV" class="primary-action" :disable="!rangeValid" @click="exportCsv" /></div>
+      <div class="header-actions"><q-btn flat no-caps icon="print" label="Imprimir" class="secondary-action" @click="printReport" /><q-btn unelevated no-caps icon="picture_as_pdf" label="Exportar PDF" class="primary-action" :disable="!rangeValid" @click="exportPdf" /></div>
     </section>
 
     <section class="report-panel period-panel">

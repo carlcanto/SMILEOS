@@ -37,6 +37,9 @@ services:
       context: ../backend
     image: smileos-backend:local
     restart: unless-stopped
+    # Expone la API solo en la computadora local para usar quasar dev con la misma base de datos.
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
     environment: *backend-env
     volumes:
       - uploads:/srv/uploads
