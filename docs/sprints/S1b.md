@@ -56,7 +56,7 @@ Commits de la fusión y de S1b en `cc/dev` (ver `git log`) y salida de `deploy/v
 | Pendiente | Quién |
 | --- | --- |
 | Promover la base a `main` mediante pull request, informando al autor del frontend | Autor del backend |
-| Integrar a `cc/dev` la pantalla mínima de administración de usuarios (rama `cc/feat-usuarios-pantalla`, descrita en [integracion-frontend.md](../integracion-frontend.md)) | Autor del backend |
+| Decidir el paso a `main` de la pantalla mínima de administración de usuarios, integrada en `cc/dev` (descrita en [integracion-frontend.md](../integracion-frontend.md)) | Ambos autores |
 | Confirmar dónde guardar el token de refresco | Ambos autores |
 | Ejecutar el despliegue en la nube y verificarlo con `deploy/verify.sh` | Autor del backend |
 | Conectar cada pantalla a su módulo conforme exista (S2: pacientes) | Ambos autores |
