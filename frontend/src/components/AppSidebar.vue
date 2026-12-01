@@ -81,20 +81,6 @@
           </q-tooltip>
         </q-item>
 
-        <!-- Administración de usuarios (solo rol admin) -->
-        <q-item v-if="isAdmin" to="/dashboard/usuarios" clickable active-class="sidebar-active" class="sidebar-item">
-          <q-item-section avatar>
-            <q-icon name="admin_panel_settings" size="22px" class="item-icon" />
-          </q-item-section>
-          <q-item-section>
-            <q-item-label class="text-sm font-semibold">Usuarios</q-item-label>
-          </q-item-section>
-          <q-tooltip v-if="miniState" anchor="center right" self="center left"
-            class="bg-[#e3bc50] text-black font-bold shadow-lg">
-            Usuarios
-          </q-tooltip>
-        </q-item>
-
         <!-- Cerrar Sesión -->
         <q-item @click="logout" clickable class="sidebar-item logout-item">
           <q-item-section avatar>
@@ -115,12 +101,11 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { hasRole, logout as endSession } from 'src/services/session'
+import { logout as endSession } from 'src/services/session'
 
 const router = useRouter()
-const isAdmin = computed(() => hasRole('admin'))
 const drawerOpen = ref(true)
 const miniState = ref(false)
 

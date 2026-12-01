@@ -22,7 +22,6 @@ const routes = [
             path: 'plan-tratamiento',
             component: () => import('pages/dashboard/TreatmentPlanPage.vue'),
           },
-          { path: 'usuarios', component: () => import('pages/dashboard/UsersPage.vue') },
           { path: 'reportes', component: () => import('pages/dashboard/ReportsPage.vue') },
         ],
       },

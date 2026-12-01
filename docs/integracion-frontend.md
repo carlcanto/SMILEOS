@@ -70,12 +70,12 @@ al menos 10 caracteres). Ya no existe `admin`/`admin`.
 
 ## Pantalla de administración de usuarios
 
-**Estado:** integrada en `cc/dev` mediante el pull request de la rama `cc/feat-usuarios-pantalla`.
-**No forma parte de `main`**: el pull request de la base a `main` no la incluye. El motivo es que no
-fue elaborada por el autor del frontend; permanece fuera de `main` hasta que él la adopte o la
-reemplace ([ADR-0006](adr/0006-integracion-del-frontend-con-la-api-de-sesion.md)).
+**Estado:** desarrollada en la rama `cc/feat-usuarios-pantalla`. No forma parte de `cc/dev` ni de
+`main` (pull request de la base a `main`: no la incluye). El motivo es que no fue elaborada por el
+autor del frontend; permanece en su rama hasta que él la adopte o la reemplace
+([ADR-0006](adr/0006-integracion-del-frontend-con-la-api-de-sesion.md)).
 
-Una instalación construida desde `main` no muestra esta pantalla; una construida desde `cc/dev` sí.
+Una instalación construida desde `cc/dev` o `main` no muestra esta pantalla.
 
 | Función | Detalle |
 | --- | --- |
@@ -89,9 +89,15 @@ Utiliza los endpoints existentes de `/api/v1/users` y `/api/v1/roles`; no requie
 backend. Archivos: `frontend/src/pages/dashboard/UsersPage.vue` (nuevo), y cambios menores en
 `router/routes.js`, `router/index.js` y `components/AppSidebar.vue`.
 
-Al cambiar de rama, la imagen del frontend debe reconstruirse, porque el código queda empaquetado
-en la imagen al construirla (`docker compose -f docker-compose.local.yml up -d --build`). Los datos
-no se pierden: la base de datos vive en el volumen `smileos_pgdata`.
+Para probarla, la imagen del frontend debe reconstruirse desde esa rama, porque el código queda
+empaquetado en la imagen al construirla:
+
+```bash
+git fetch origin && git checkout cc/feat-usuarios-pantalla
+cd deploy && docker compose -f docker-compose.local.yml up -d --build
+```
+
+Los datos no se pierden al reconstruir: la base de datos vive en el volumen `smileos_pgdata`.
 
 ## Pendientes
 
@@ -99,4 +105,4 @@ no se pierden: la base de datos vive en el volumen `smileos_pgdata`.
 | --- | --- |
 | Confirmar dónde guardar el token de refresco (memoria o `localStorage`) | Ambos autores **[POR CONFIRMAR]** |
 | Conectar cada pantalla a su módulo del backend a medida que exista (empezando por pacientes, S2) | Ambos autores |
-| Decidir el paso a `main` de la pantalla de administración de usuarios (integrada en `cc/dev`) | Ambos autores |
+| Integrar la pantalla de administración de usuarios a `cc/dev` y decidir su paso a `main` | Autor del backend (integración); ambos autores (adopción) |
