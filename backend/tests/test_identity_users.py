@@ -264,3 +264,50 @@ def test_editar_sin_cambios_no_genera_auditoria(client: TestClient, make_user: U
         headers=headers,
     )
     assert run_sql("SELECT count(*) FROM audit_log")[0][0] == before
+
+
+# --- género y directorio de odontólogos ---------------------------------------------------------
+
+
+def test_el_genero_solo_es_obligatorio_para_odontologos(
+    client: TestClient, make_user: UserFactory
+) -> None:
+    headers = admin_headers(client, make_user)
+    sin_genero = {k: v for k, v in NEW_USER.items() if k != "gender"}
+
+    recepcion = client.post("/api/v1/users", json=sin_genero, headers=headers)
+    assert recepcion.status_code == 201
+
+    odontologo = client.post(
+        "/api/v1/users",
+        json={**sin_genero, "email": "doctor@example.com", "roles": ["odontologo"]},
+        headers=headers,
+    )
+    assert odontologo.status_code == 422
+    assert odontologo.json()["error"]["code"] == "gender_required"
+
+
+def test_el_directorio_lista_solo_odontologos_activos_con_genero(
+    client: TestClient, make_user: UserFactory
+) -> None:
+    headers = admin_headers(client, make_user)
+    for email, gender in (("doctora@example.com", "femenino"), ("doctor@example.com", "masculino")):
+        created = client.post(
+            "/api/v1/users",
+            json={**NEW_USER, "email": email, "roles": ["odontologo"], "gender": gender},
+            headers=headers,
+        )
+        assert created.status_code == 201
+    client.post("/api/v1/users", json=NEW_USER, headers=headers)  # recepción: no aparece
+    inactivo = client.post(
+        "/api/v1/users",
+        json={**NEW_USER, "email": "baja@example.com", "roles": ["odontologo"]},
+        headers=headers,
+    ).json()
+    client.post(f"/api/v1/users/{inactivo['id']}/deactivate", headers=headers)
+
+    listing = client.get("/api/v1/directory/dentists", headers=headers)
+
+    assert listing.status_code == 200
+    assert sorted(d["gender"] for d in listing.json()) == ["femenino", "masculino"]
+    assert client.get("/api/v1/directory/dentists").status_code == 401

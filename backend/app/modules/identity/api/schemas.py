@@ -42,7 +42,8 @@ class CreateUserRequest(BaseModel):
     full_name: FullName
     password: Password
     roles: Annotated[list[Role], Field(min_length=1)]
-    gender: Gender
+    # Obligatorio solo para odontólogos: lo exige el caso de uso (gender_required).
+    gender: Gender | None = None
 
 
 class UpdateUserRequest(BaseModel):

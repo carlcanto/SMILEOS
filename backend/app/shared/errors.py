@@ -23,6 +23,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "last_admin": 409,
     "self_deactivation": 409,
     "weak_password": 422,
+    "gender_required": 422,
     "wrong_current_password": 422,
 }
 
