@@ -8,7 +8,7 @@ from app.shared.db import Base
 
 
 class RoleRecord(Base):
-    """Catálogo de roles. La llave es el código (hay tres, fijos), no un UUID."""
+    """Catálogo de roles. La llave es el código, no un UUID."""
 
     __tablename__ = "roles"
 
@@ -27,11 +27,18 @@ class UserRoleRecord(Base):
 
 class UserRecord(Base):
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("email = lower(email)", name="email_lowercase"),)
+    __table_args__ = (
+        CheckConstraint("email = lower(email)", name="email_lowercase"),
+        CheckConstraint(
+            "gender IS NULL OR gender IN ('masculino', 'femenino')",
+            name="gender_valid_values",
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     email: Mapped[str] = mapped_column(String(254), unique=True)
     full_name: Mapped[str] = mapped_column(String(120))
+    gender: Mapped[str | None] = mapped_column(String(10), nullable=True)
     password_hash: Mapped[str] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(server_default=text("true"))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

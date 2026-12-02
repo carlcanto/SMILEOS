@@ -21,6 +21,7 @@ NEW_USER: dict[str, Any] = {
     "full_name": "  Ana Recepción ",
     "password": "contrasena-recepcion-1",
     "roles": ["recepcion"],
+    "gender": "femenino",
 }
 
 
@@ -138,7 +139,7 @@ def test_listado_con_paginacion_y_filtro(client: TestClient, make_user: UserFact
 def test_listado_de_roles(client: TestClient, make_user: UserFactory) -> None:
     headers = admin_headers(client, make_user)
     roles = client.get("/api/v1/roles", headers=headers).json()
-    assert [role["code"] for role in roles] == ["admin", "odontologo", "recepcion"]
+    assert [role["code"] for role in roles] == ["admin", "odontologo", "recepcion", "soporte"]
     assert all(role["description"] for role in roles)
 
 
@@ -150,7 +151,7 @@ def test_editar_nombre_y_roles(client: TestClient, make_user: UserFactory) -> No
     user_id = client.post("/api/v1/users", json=NEW_USER, headers=headers).json()["id"]
     response = client.patch(
         f"/api/v1/users/{user_id}",
-        json={"full_name": "Ana María", "roles": ["recepcion", "odontologo"]},
+        json={"full_name": "Ana María", "roles": ["recepcion", "odontologo"], "gender": "femenino"},
         headers=headers,
     )
     assert response.status_code == 200

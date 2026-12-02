@@ -1,7 +1,7 @@
 import { defineRouter } from '#q-app/wrappers'
 import { createRouter, createMemoryHistory, createWebHistory, createWebHashHistory } from 'vue-router'
 import routes from './routes'
-import { isAuthenticated } from 'src/services/session'
+import { hasRole, isAuthenticated } from 'src/services/session'
 
 /*
  * If not building with SSR mode, you can
@@ -31,6 +31,7 @@ export default defineRouter(function (/* { store, ssrContext } */) {
   Router.beforeEach((to) => {
     if (to.path.startsWith('/dashboard') && !isAuthenticated()) return '/login'
     if (to.path === '/login' && isAuthenticated()) return '/dashboard'
+    if (to.meta.requiresRole && !hasRole(to.meta.requiresRole)) return '/dashboard'
     return true
   })
 
