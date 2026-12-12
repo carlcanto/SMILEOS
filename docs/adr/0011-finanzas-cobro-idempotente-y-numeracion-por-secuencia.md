@@ -28,6 +28,16 @@ sistema registra lo que la clínica ya cobró (efectivo, tarjeta, Yappy, transfe
    todos los cobros abiertos hasta ese instante. Las filas quedan bloqueadas: un cierre
    simultáneo espera y ya no las ve. Un cierre sin cobros se rechaza (409). Un cobro que ya
    entró a un cierre no se puede anular.
+
+   *Actualización:* el bloqueo de filas no bastaba. Dos cierres simultáneos pueden tomar
+   las mismas filas en distinto orden (una anulación cambia el lugar físico de la fila) y
+   Postgres aborta uno por bloqueo mutuo, que llegaba al usuario como error 500. Ahora cada
+   cierre toma antes un candado de Postgres para toda la transacción
+   (`pg_advisory_xact_lock`), así los cierres van de a uno: el que espera corre su
+   `UPDATE` cuando el otro terminó y responde 409 `nothing_to_close`. El candado se suelta
+   solo al confirmar o deshacer, y sirve igual con varias instancias de la API y con el
+   *Session pooler* de Supabase. Las anulaciones no lo toman: bloquean un solo cobro y no
+   forman ciclo con un único cierre.
 5. **Comprobante PDF al vuelo** con fpdf2 (sin servicios externos), a partir de los datos
    guardados. No se almacena el PDF: el cobro es la fuente de verdad.
 

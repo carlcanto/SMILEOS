@@ -655,3 +655,57 @@ def test_cobro_con_la_cita_de_otro_paciente_y_cierres_al_reves(caja: Caja) -> No
         headers=caja.reception,
     )
     assert backwards.status_code == 422 and error_code(backwards) == "invalid_period"
+
+
+@requires_database
+def test_dos_cierres_a_la_vez_van_de_a_uno(caja: Caja, settings: Settings) -> None:
+    """Mientras un cierre no termina, otro no puede tomar cobros: espera el candado y luego
+    responde nothing_to_close. Sin el candado, dos cierres podían bloquearse entre sí."""
+    from sqlalchemy import func, select
+
+    from app.modules.finance.infrastructure.repositories import (
+        CASH_CLOSURE_LOCK_KEY,
+        SqlClosureRepository,
+        SqlPaymentRepository,
+    )
+
+    assert TEST_DATABASE_URL is not None
+    database_url = TEST_DATABASE_URL
+    caja.pay("25.00")
+
+    async def run() -> tuple[bool, bool, Any]:
+        engine = create_engine(database_url)
+        factory = create_session_factory(engine)
+        try:
+            async with factory() as first, factory() as probe:
+                now = datetime.now(UTC)
+                closure = CashClosure(id=uuid4(), closed_by=caja.admin_id, closed_at=now)
+                await SqlClosureRepository(first).add(closure)
+                claimed = await SqlPaymentRepository(first).claim_open(closure.id, now)
+                assert len(claimed) == 1
+                try_lock = select(func.pg_try_advisory_xact_lock(CASH_CLOSURE_LOCK_KEY))
+                held = not await probe.scalar(try_lock)
+                await probe.rollback()
+
+                async def close_again() -> CashClosure:
+                    async with factory() as session:
+                        return (
+                            await Finance(session, settings)
+                            .close()
+                            .execute(caja.admin_id, None, None, RequestContext())
+                        )
+
+                second = asyncio.create_task(close_again())
+                await asyncio.sleep(0.5)
+                waited = not second.done()
+                await first.rollback()
+                result = await asyncio.gather(second, return_exceptions=True)
+                return held, waited, result[0]
+        finally:
+            await engine.dispose()
+
+    held, waited, result = asyncio.run(run())
+    assert held, "el cierre en curso no tiene el candado"
+    assert waited, "el segundo cierre no esperó al primero"
+    # El primero se deshizo: el segundo toma el cobro que quedó abierto.
+    assert isinstance(result, CashClosure) and result.payments_count == 1, result

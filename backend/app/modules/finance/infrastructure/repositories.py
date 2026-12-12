@@ -24,6 +24,10 @@ from app.modules.patients.infrastructure.orm import PatientRecord
 _PAYMENT_FIELDS = [f.name for f in fields(Payment) if f.name != "method"]
 _CLOSURE_FIELDS = [f.name for f in fields(CashClosure) if f.name != "by_method"]
 
+# Clave del candado de Postgres que pone en fila los cierres de caja (pg_advisory_xact_lock).
+# Es un número fijo cualquiera; solo tiene que ser el mismo en todas las instancias.
+CASH_CLOSURE_LOCK_KEY = 5_301_001
+
 
 def _payment(record: PaymentRecord) -> Payment:
     values: dict[str, Any] = {name: getattr(record, name) for name in _PAYMENT_FIELDS}
@@ -117,8 +121,13 @@ class SqlPaymentRepository:
         return [_payment(r) for r in await self._session.scalars(statement)]
 
     async def claim_open(self, closure_id: UUID, cutoff: datetime) -> list[Payment]:
-        # UPDATE bloquea las filas. Un cierre simultáneo espera y, al reevaluar la
-        # condición, ya no ve estos cobros como abiertos.
+        # Los cierres van de a uno: dos UPDATE simultáneos pueden tomar las mismas filas en
+        # distinto orden (una anulación mueve la fila de lugar) y Postgres aborta uno por
+        # bloqueo mutuo. El candado se suelta solo al terminar la transacción. El cierre que
+        # espera corre su UPDATE después, ya sin cobros abiertos, y responde nothing_to_close.
+        # Una anulación bloquea un solo cobro, así que con un único cierre no hay ciclo: el
+        # cierre la espera y, al reevaluar la condición, cuenta el cobro como anulado.
+        await self._session.execute(select(func.pg_advisory_xact_lock(CASH_CLOSURE_LOCK_KEY)))
         statement = (
             update(PaymentRecord)
             .where(
