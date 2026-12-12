@@ -1,6 +1,6 @@
 """Puertos de identidad: lo que los casos de uso piden al exterior."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Protocol
 from uuid import UUID
 
@@ -61,3 +61,19 @@ class RefreshTokenGenerator(Protocol):
     def generate(self) -> str: ...
 
     def hash(self, token: str) -> str: ...
+
+
+class LoginThrottle(Protocol):
+    """Cuenta los intentos fallidos de login. Las llaves son ``account:<correo>`` o ``ip:<ip>``."""
+
+    async def blocked_until(self, keys: list[str], now: datetime) -> datetime | None:
+        """El fin de bloqueo más lejano entre las llaves, o ``None`` si ninguna está bloqueada."""
+        ...
+
+    async def register_failure(
+        self, key: str, *, now: datetime, max_failures: int, window: timedelta, lockout: timedelta
+    ) -> datetime | None:
+        """Suma un fallo; si alcanza el máximo bloquea la llave y devuelve hasta cuándo."""
+        ...
+
+    async def clear(self, key: str) -> None: ...

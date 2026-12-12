@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.bootstrap import ensure_bootstrap_admin
 from app.migrations import upgrade_to_head
@@ -31,6 +32,7 @@ from app.shared.db import create_engine, create_session_factory
 from app.shared.domain import DomainError
 from app.shared.errors import register_error_handlers
 from app.shared.logging import configure_logging, request_id_var
+from app.shared.security_headers import apply_security_headers
 from app.shared.storage import SupabaseFileStorage, build_storage
 from app.worker import run_loop
 
@@ -76,7 +78,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await http_client.aclose()
         await engine.dispose()
 
-    app = FastAPI(title="SmileOS API", version="0.1.0", lifespan=lifespan)
+    docs = settings.api_docs
+    app = FastAPI(
+        title="SmileOS API",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
+    )
 
     @app.middleware("http")
     async def request_context(
@@ -91,6 +101,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             request_id_var.reset(token)
         response.headers["X-Request-ID"] = request_id
+        apply_security_headers(request, response)
         # Solo ruta, método y estado: sin parámetros de consulta ni cuerpo.
         logger.info(
             "request",
@@ -111,6 +122,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_methods=["*"],
             allow_headers=["*"],
         )
+
+    if settings.trusted_proxies:
+        # Va por fuera de todo: así la auditoría, el límite de intentos y los logs ven la
+        # IP real del cliente y no la del proxy. Solo se cree a los proxies listados.
+        app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=settings.trusted_proxies)
 
     register_error_handlers(app)
     app.include_router(health.router)

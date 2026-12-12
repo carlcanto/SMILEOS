@@ -17,11 +17,13 @@ STATUS_BY_CODE: dict[str, int] = {
     "not_authenticated": 401,
     "invalid_token": 401,
     "invalid_credentials": 401,
+    "too_many_attempts": 429,
     "forbidden": 403,
     "user_not_found": 404,
     "email_already_exists": 409,
     "last_admin": 409,
     "self_deactivation": 409,
+    "self_password_reset": 409,
     "weak_password": 422,
     "gender_required": 422,
     "wrong_current_password": 422,
@@ -117,6 +119,8 @@ def register_error_handlers(app: FastAPI) -> None:
         response = error_response(request, status_code, exc.code, exc.message)
         if status_code == 401:
             response.headers["WWW-Authenticate"] = "Bearer"
+        if exc.retry_after is not None:
+            response.headers["Retry-After"] = str(exc.retry_after)
         return response
 
     @app.exception_handler(RequestValidationError)

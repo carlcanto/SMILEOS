@@ -7,7 +7,7 @@ El mismo código corre en el perfil ``local`` (clínica) y en el perfil ``cloud`
 from functools import lru_cache
 from typing import Annotated, Literal, Self
 
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -105,6 +105,19 @@ class Settings(BaseSettings):
     jwt_secret: str
     access_token_minutes: int = 15
     refresh_token_days: int = 7
+    # Límite de intentos de login [POR CONFIRMAR, D-49]. Una cuenta se bloquea tras
+    # LOGIN_MAX_FAILURES fallos dentro de LOGIN_WINDOW_MINUTES; una IP, tras
+    # LOGIN_IP_MAX_FAILURES (más alto: en la clínica todos comparten la red).
+    login_max_failures: int = Field(default=5, ge=1)
+    login_ip_max_failures: int = Field(default=30, ge=1)
+    login_window_minutes: int = Field(default=15, ge=1)
+    login_lockout_minutes: int = Field(default=15, ge=1)
+    # Proxies cuyas cabeceras X-Forwarded-For / X-Forwarded-Proto se creen (IPs o redes,
+    # separadas por comas). Vacío: se usa la IP de la conexión. En local es la red de
+    # Docker (nginx); en Render, "*" porque solo se llega a la API a través de su proxy.
+    trusted_proxies: Annotated[list[str], NoDecode] = []
+    # Publica /docs y /openapi.json [POR CONFIRMAR, D-53].
+    api_docs: bool = True
     # Funciones que el frontend consulta en GET /api/v1/config/public.
     feature_patient_portal: bool = False
     # Aplica las migraciones al arrancar la API. Pensado para la nube, donde no hay una
@@ -142,7 +155,7 @@ class Settings(BaseSettings):
     def use_asyncpg_driver(cls, value: str) -> str:
         return normalize_database_url(value)
 
-    @field_validator("cors_origins", mode="before")
+    @field_validator("cors_origins", "trusted_proxies", mode="before")
     @classmethod
     def split_origins(cls, value: object) -> object:
         if isinstance(value, str):

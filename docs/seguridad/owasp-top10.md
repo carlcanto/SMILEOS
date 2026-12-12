@@ -1,0 +1,128 @@
+# SmileOS frente al OWASP Top 10 (2021)
+
+Revisión de endurecimiento del sprint S9. Para cada riesgo del
+[OWASP Top 10 2021](https://owasp.org/Top10/) se indica qué protege hoy el backend, dónde está
+en el código o la configuración, cómo se comprueba y qué queda pendiente. "Pendiente" no es
+un hallazgo oculto: es trabajo decidido para después o que depende de la clínica.
+
+Estado de los hallazgos: **sin hallazgos altos abiertos** en lo que se revisó. Los puntos
+medios y bajos están en la última sección. El análisis con OWASP ZAP (`deploy/zap-baseline.sh`)
+queda por correr contra una instalación con Docker [POR CONFIRMAR, D-55].
+
+## A01 — Control de acceso roto
+
+| Protección | Dónde | Prueba |
+| --- | --- | --- |
+| Cada endpoint exige sesión y rol (`AdminUser`, `ClinicalStaff`, `DentistOrAdmin`, `require_roles`) | `identity/api/dependencies.py` | Pruebas de permisos en cada módulo (`test_*`: 403 para roles sin acceso) |
+| El usuario se lee de la base en cada petición: desactivar o cambiar roles tiene efecto inmediato | `AuthenticateAccessToken` | `test_identity_auth.py` |
+| Siempre queda un administrador activo (filas bloqueadas con `FOR UPDATE`) | `_ensure_not_last_admin` | `test_identity_users.py` |
+| RLS activado en todas las tablas: la API REST de Supabase no expone datos aunque se use su llave pública | migraciones | `test_migrations.py` (falla si una tabla nueva no activa RLS) |
+| CORS cerrado: solo los orígenes de `CORS_ORIGINS` | `main.py` | `test_cors.py` |
+
+Pendiente: permisos por registro ("cada odontóloga ve solo a sus pacientes") no existen;
+todo el personal clínico ve todas las fichas [POR CONFIRMAR, D-02].
+
+## A02 — Fallas criptográficas
+
+| Protección | Dónde |
+| --- | --- |
+| Contraseñas con Argon2id (memory-hard), nunca en texto | `Argon2PasswordHasher` |
+| Tokens de refresco aleatorios de 256 bits; en la base solo su SHA-256 | `SecureTokenGenerator` |
+| JWT firmado con `JWT_SECRET` de al menos 32 caracteres (la API no arranca con uno corto) | `config.py` |
+| Conexión a Supabase con `ssl=require` | `normalize_database_url` |
+| HSTS cuando la petición llega por HTTPS (Render) | `security_headers.py` |
+| Llaves del límite de intentos como HMAC: la tabla no guarda correos ni IPs | `SqlLoginThrottle` |
+
+Pendiente: en la red de la clínica el tráfico va por HTTP (nginx en el puerto 80)
+[POR CONFIRMAR, D-54]. Los respaldos no van cifrados; la carpeta se crea con permisos solo
+para el dueño (`umask 077`) [POR CONFIRMAR, D-51].
+
+## A03 — Inyección
+
+| Protección | Dónde |
+| --- | --- |
+| Todo el SQL pasa por SQLAlchemy con parámetros; no hay SQL armado con texto del usuario | repositorios de cada módulo |
+| Los filtros de texto (`action`, `entity_type`) se validan con un patrón `^[a-z0-9_]+$` | `audit/api/router.py` |
+| Validación de entrada con Pydantic: tipos, largos máximos y formatos | `api/schemas.py` de cada módulo |
+| Los PDF de comprobantes se generan con fpdf2 a partir de datos, sin HTML del usuario | `finance` |
+
+## A04 — Diseño inseguro
+
+- Arquitectura hexagonal: las reglas viven en casos de uso probados sin HTTP (ADR-0001).
+- Reglas críticas en la base, no solo en el código: exclusión de citas solapadas, bitácora y
+  movimientos de inventario de solo inserción (disparadores), notas clínicas firmadas que no
+  se editan (ADR-0008, 0009, 0013).
+- Cobros idempotentes con `Idempotency-Key` (ADR-0011).
+
+## A05 — Configuración de seguridad incorrecta
+
+| Protección | Dónde | Prueba |
+| --- | --- | --- |
+| Cabeceras en la API: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, CSP `default-src 'none'` en JSON y `Cache-Control: no-store` en `/api/` | `shared/security_headers.py` | `test_hardening.py` |
+| Cabeceras en nginx para la web y `server_tokens off` | `deploy/nginx/default.conf` | `nginx -t` |
+| Errores con un formato único, sin trazas ni valores enviados | `shared/errors.py` | `test_errors.py` |
+| Contenedores con usuario sin privilegios; base y API sin puertos publicados al exterior | `Dockerfile`, `docker-compose.local.yml` | — |
+| `/docs` se puede apagar con `API_DOCS=false` | `main.py` | `test_hardening.py` |
+
+Pendiente: `/docs` sigue encendido en la nube porque el frontend lo usa como contrato
+[POR CONFIRMAR, D-53]. La web (Vercel o nginx) no tiene CSP propia: depende de cómo el
+frontend carga sus scripts y el odontograma [POR CONFIRMAR, D-56].
+
+## A06 — Componentes vulnerables y desactualizados
+
+- Dependencias fijadas en `uv.lock` y `package-lock.json`; CI instala con `--frozen` / `npm ci`.
+- Imágenes base oficiales (`python:3.13-slim`, `postgres:16-alpine`, `nginx:1.27-alpine`).
+
+Pendiente: no hay revisión automática de vulnerabilidades conocidas (por ejemplo
+`pip-audit` o Dependabot) [POR CONFIRMAR, D-57].
+
+## A07 — Fallas de identificación y autenticación
+
+| Protección | Dónde | Prueba |
+| --- | --- | --- |
+| **Límite de intentos (S9)**: 5 fallos en 15 minutos bloquean la cuenta 15 minutos; 30 fallos desde una IP la bloquean. Responde 429 con `Retry-After`, igual exista o no el correo | `Login`, `SqlLoginThrottle` | `test_hardening.py` |
+| Límite también en nginx: 10 intentos por minuto por IP en `/api/v1/auth/login` | `deploy/nginx/default.conf` | prueba manual (guía S9) |
+| Misma respuesta y mismo tiempo para correo inexistente o contraseña mala (hash falso) | `Login` | `test_identity_auth.py` |
+| Política de contraseñas (al menos 10 caracteres y distinta del correo) | `password_policy.py` | `test_password_policy.py` |
+| Acceso de 15 minutos; refresco rotativo de 7 días con detección de reuso | ADR-0004 | `test_identity_auth.py` |
+| Cambiar la contraseña o desactivar cierra las demás sesiones | `ChangePassword`, `SetUserActive` | — |
+| **Restablecer por un administrador (S9)**: fija una contraseña nueva, cierra sesiones y quita el bloqueo | `ResetPassword` | `test_hardening.py` |
+
+Pendiente: no hay segundo factor (2FA) ni restablecimiento por correo
+[POR CONFIRMAR, D-52].
+
+## A08 — Fallas de integridad de software y datos
+
+- Bitácora y movimientos de inventario no se pueden editar ni borrar (disparadores).
+- Los respaldos llevan suma SHA-256 y `verificar-restauracion.sh` rechaza uno alterado
+  (`test_backups.py`).
+- CI corre lint, tipos y pruebas antes de construir las imágenes.
+
+## A09 — Fallas de registro y monitoreo
+
+| Protección | Dónde |
+| --- | --- |
+| Bitácora de auditoría de escrituras y de accesos sensibles (login, bloqueos, consulta de la bitácora) | `audit` |
+| **IP real del cliente detrás de nginx o Render (S9)**: `TRUSTED_PROXIES`; nginx reemplaza `X-Forwarded-For` para que no se pueda falsear | `main.py`, `default.conf` |
+| Logs en JSON con `request_id`, sin cuerpo ni parámetros de consulta | `shared/logging.py`, `main.py` |
+| Nuevos eventos S9: `login_locked`, `login_failed` con motivo `blocked`, `login_unlocked`, `password_reset` | `identity` |
+
+Pendiente: nadie recibe un aviso cuando hay bloqueos repetidos; se ven en la bitácora
+[POR CONFIRMAR, D-58].
+
+## A10 — Falsificación de peticiones del lado del servidor (SSRF)
+
+- La API solo hace peticiones salientes a direcciones fijas de la configuración
+  (`SUPABASE_URL`, `SMTP_HOST`); ningún endpoint recibe una URL para visitar.
+
+## Resumen de hallazgos abiertos
+
+| Severidad | Hallazgo | Decisión |
+| --- | --- | --- |
+| Media | Tráfico HTTP sin cifrar en la red de la clínica | D-54 |
+| Media | Sin revisión automática de dependencias vulnerables | D-57 |
+| Media | Sin 2FA | D-52 |
+| Baja | `/docs` público en la nube | D-53 |
+| Baja | Sin CSP en la web | D-56 |
+| Baja | Respaldos sin cifrar y en el mismo disco | D-51 |
+| Baja | Sin alerta automática por bloqueos repetidos | D-58 |
