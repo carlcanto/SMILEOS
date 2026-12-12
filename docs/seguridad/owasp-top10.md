@@ -110,6 +110,7 @@ Pendiente: no hay segundo factor (2FA) ni restablecimiento por correo
 | Bitácora de auditoría de escrituras y de accesos sensibles (login, bloqueos, consulta de la bitácora) | `audit` |
 | **IP real del cliente detrás de nginx o Render (S9)**: `TRUSTED_PROXIES`; nginx reemplaza `X-Forwarded-For` para que no se pueda falsear | `main.py`, `default.conf` |
 | Logs en JSON con `request_id`, sin cuerpo ni parámetros de consulta | `shared/logging.py`, `main.py` |
+| Las trazas de errores inesperados no llevan valores: el engine oculta los parámetros SQL y se borran los valores que Postgres o asyncpg copian en sus mensajes (`Key (email)=(…)`, `Failing row contains (…)`, texto entre comillas) | `shared/db.py`, `shared/logging.py` |
 | Nuevos eventos S9: `login_locked`, `login_failed` con motivo `blocked`, `login_unlocked`, `password_reset` | `identity` |
 
 Pendiente: nadie recibe un aviso cuando hay bloqueos repetidos; se ven en la bitácora
