@@ -64,6 +64,9 @@ class Settings(BaseSettings):
 
     app_profile: Literal["local", "cloud"] = "local"
     database_url: str
+    # Cuánto esperar a la base antes de responder 503 [POR CONFIRMAR, D-68].
+    database_connect_timeout_seconds: float = Field(default=10.0, gt=0)
+    database_command_timeout_seconds: float = Field(default=30.0, gt=0)
     # Lista separada por comas. Solo hace falta en la nube (Vercel y Render
     # tienen orígenes distintos); en local nginx sirve todo desde un origen.
     cors_origins: Annotated[list[str], NoDecode] = []

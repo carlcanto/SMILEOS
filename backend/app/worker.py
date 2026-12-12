@@ -12,7 +12,7 @@ import signal
 from app.modules.notifications.application.processor import OutboxProcessor
 from app.modules.notifications.composition import make_processor
 from app.shared.config import Settings, get_settings
-from app.shared.db import create_engine, create_session_factory
+from app.shared.db import create_session_factory, engine_for
 from app.shared.errors import is_database_unavailable
 from app.shared.logging import configure_logging
 
@@ -51,7 +51,7 @@ async def run_loop(processor: OutboxProcessor, settings: Settings, stop: asyncio
 
 
 async def run(settings: Settings, stop: asyncio.Event) -> None:
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     processor = make_processor(settings, create_session_factory(engine))
     logger.info(
         "worker_started",

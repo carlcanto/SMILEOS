@@ -127,7 +127,8 @@ todavía no llama a la API (muestra datos de prueba); se verá igual hasta que s
    | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | Los datos del servidor de correo | Solo hay alertas en pantalla, sin correos |
 
    El resto (`STORAGE_BUCKET`, `MAX_UPLOAD_MB`, `CLINIC_TAX_ID`, `CLINIC_ADDRESS`,
-   `CLINIC_PHONE`, `SMTP_STARTTLS`, `SMTP_SSL`, `WORKER_POLL_SECONDS`, `AUDIT_READS`) tiene
+   `CLINIC_PHONE`, `SMTP_STARTTLS`, `SMTP_SSL`, `WORKER_POLL_SECONDS`, `AUDIT_READS`,
+   `DATABASE_CONNECT_TIMEOUT_SECONDS`, `DATABASE_COMMAND_TIMEOUT_SECONDS`) tiene
    un valor por defecto razonable. Todas están comentadas en `deploy/env/.env.cloud.example`.
 
    Opcionales (S9): `LOGIN_MAX_FAILURES` (5), `LOGIN_IP_MAX_FAILURES` (30),
