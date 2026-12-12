@@ -15,6 +15,7 @@ from app.bootstrap import ensure_bootstrap_admin
 from app.migrations import upgrade_to_head
 from app.modules.agenda.api.router import router as agenda_router
 from app.modules.clinical.api.router import router as clinical_router
+from app.modules.finance.api.router import router as finance_router
 from app.modules.identity.api.router import router as identity_router
 from app.modules.identity.composition import build_runtime
 from app.modules.imaging.api.router import router as imaging_router
@@ -104,4 +105,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(agenda_router)
     app.include_router(clinical_router)
     app.include_router(imaging_router)
+    app.include_router(finance_router)
     return app
