@@ -1,12 +1,15 @@
 """Formato único de error: ``{"error": {"code", "message", "request_id"}}``."""
 
 import logging
+import traceback
 import uuid
 
+import asyncpg  # type: ignore[import-untyped]
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.shared.domain import DomainError
@@ -21,6 +24,33 @@ _BAD_TEXT_SQLSTATES = frozenset({"22021", "22P05"})
 def _sqlstate(error: DBAPIError) -> str | None:
     state = getattr(error.orig, "sqlstate", None) or getattr(error.orig, "pgcode", None)
     return str(state) if state else None
+
+
+# Clase 08 (conexión) y 57P (el servidor se apaga o todavía arranca): la base no está
+# disponible, no es un error del programa.
+_UNAVAILABLE_SQLSTATE_PREFIXES = ("08", "57P")
+DATABASE_RETRY_AFTER_SECONDS = 5
+
+
+def _raised_by_database_driver(error: BaseException) -> bool:
+    """Un error de red (conexión rechazada, tiempo agotado) cuenta como "base caída" solo si
+    salió del driver de Postgres o de SQLAlchemy; el mismo error al guardar un archivo no."""
+    return any(
+        str(frame.f_globals.get("__name__", "")).startswith(("asyncpg", "sqlalchemy"))
+        for frame, _ in traceback.walk_tb(error.__traceback__)
+    )
+
+
+def is_database_unavailable(error: BaseException) -> bool:
+    if isinstance(error, PoolTimeoutError):
+        return True
+    if isinstance(error, DBAPIError):
+        state = _sqlstate(error) or ""
+        return error.connection_invalidated or state.startswith(_UNAVAILABLE_SQLSTATE_PREFIXES)
+    state = str(getattr(error, "sqlstate", "") or "")
+    if isinstance(error, OSError) or state.startswith(_UNAVAILABLE_SQLSTATE_PREFIXES):
+        return _raised_by_database_driver(error)
+    return False
 
 
 # Estado HTTP de cada código de error de negocio; un código desconocido es un 400.
@@ -145,6 +175,21 @@ def register_error_handlers(app: FastAPI) -> None:
             request, 422, "validation_error", "Los datos enviados no son válidos.", details
         )
 
+    def database_unavailable(request: Request, exc: Exception) -> JSONResponse:
+        # Sin traza: el aviso basta para saber qué pasó y no llena el log mientras dure.
+        logger.warning(
+            "database_unavailable",
+            extra={"path": request.url.path, "error_type": type(exc).__name__},
+        )
+        response = error_response(
+            request,
+            503,
+            "database_unavailable",
+            "La base de datos no responde. Intente de nuevo en unos segundos.",
+        )
+        response.headers["Retry-After"] = str(DATABASE_RETRY_AFTER_SECONDS)
+        return response
+
     @app.exception_handler(DBAPIError)
     async def database_error(request: Request, exc: DBAPIError) -> JSONResponse:
         if _sqlstate(exc) in _BAD_TEXT_SQLSTATES:
@@ -154,10 +199,26 @@ def register_error_handlers(app: FastAPI) -> None:
                 "invalid_characters",
                 "El texto enviado tiene caracteres no permitidos.",
             )
+        if is_database_unavailable(exc):
+            return database_unavailable(request, exc)
         logger.error("unhandled_error", exc_info=exc, extra={"path": request.url.path})
         return error_response(request, 500, "internal_error", "Error interno del servidor.")
 
+    # Errores que el driver lanza sin envolver al conectarse (conexión rechazada, tiempo
+    # agotado, "la base está arrancando"). Con un manejador propio la respuesta sale aquí y
+    # uvicorn no vuelve a registrar la traza; lo que no sea de la base sigue siendo un 500.
+    async def driver_error(request: Request, exc: Exception) -> JSONResponse:
+        if is_database_unavailable(exc):
+            return database_unavailable(request, exc)
+        logger.error("unhandled_error", exc_info=exc, extra={"path": request.url.path})
+        return error_response(request, 500, "internal_error", "Error interno del servidor.")
+
+    for error_type in (OSError, PoolTimeoutError, asyncpg.PostgresError):
+        app.add_exception_handler(error_type, driver_error)
+
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+        if is_database_unavailable(exc):
+            return database_unavailable(request, exc)
         logger.exception("unhandled_error", extra={"path": request.url.path})
         return error_response(request, 500, "internal_error", "Error interno del servidor.")
