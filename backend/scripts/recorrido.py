@@ -2,9 +2,9 @@
 
 Sirve para comprobar en un minuto que una instalación local responde como se espera antes
 de probar a mano. Crea sus propios datos de prueba (una odontóloga, una recepcionista, un
-consultorio, un paciente, una cita, un odontograma y un cobro que luego anula), con nombres
-únicos en cada corrida, así que conviene usarlo en una base de prueba, nunca en la de la
-clínica. No cierra la caja ni toca datos que ya existan.
+consultorio, un paciente, una cita, un odontograma, una evolución, una imagen, un producto de
+inventario y un cobro que luego anula), con nombres únicos en cada corrida, así que conviene
+usarlo en una base de prueba, nunca en la de la clínica. No cierra la caja ni toca datos que ya existan.
 
     ADMIN_PASSWORD='...' uv run python scripts/recorrido.py --email admin@ejemplo.com
 
@@ -33,6 +33,8 @@ ODONTOGRAM = {
         {"tooth": 26, "findings": [], "surfaces": {"O": "caries", "M": "obturacion_resina"}},
     ],
 }
+# Encabezado de un PNG: basta para que la API reconozca el tipo de archivo.
+PNG = b"\x89PNG\r\n\x1a\n" + bytes(64)
 
 
 class Recorrido:
@@ -169,6 +171,37 @@ def run(r: Recorrido, admin_email: str, admin_password: str) -> None:
     )
     hidden = r.call("GET", f"/clinical/patients/{patient_id}/odontogram", reception)
     r.check("Recepción no ve el odontograma", hidden.status_code == 403, hidden.status_code)
+    evolution = r.call(
+        "POST",
+        f"/clinical/patients/{patient_id}/evolutions",
+        dentist,
+        json={
+            "findings": "Sarro leve",
+            "procedure": "Limpieza dental",
+            "instructions": "Cepillado tres veces al día",
+            "signature_name": f"Doctora Recorrido {tag}",
+            "confirmed": True,
+        },
+    )
+    r.check("Registrar evolución firmada", evolution.status_code == 201, evolution.text)
+
+    print("S5 Imágenes")
+    image = r.call(
+        "POST",
+        f"/patients/{patient_id}/images",
+        reception,
+        files={"file": ("recorrido.png", PNG, "application/octet-stream")},
+        data={"kind": "foto_intraoral"},
+    )
+    r.check("Subir una imagen", image.status_code == 201, image.text)
+    content = r.call(
+        "GET", f"/images/{image.json().get('id')}/content", dentist, follow_redirects=True
+    )
+    r.check(
+        "La imagen se descarga sin cambios",
+        content.status_code == 200 and content.content == PNG,
+        content.status_code,
+    )
 
     print("S6 Finanzas")
     payment_body = {
@@ -197,7 +230,35 @@ def run(r: Recorrido, admin_email: str, admin_password: str) -> None:
     )
     r.check("Anular el cobro de prueba", voided.status_code == 200, voided.text)
 
-    print("S8 Reportes y bitácora")
+    print("S7 Alertas")
+    alerts = r.call("GET", "/alerts", reception)
+    r.check("Recepción consulta sus alertas", alerts.status_code == 200, alerts.text)
+
+    print("S8 Inventario, reportes y bitácora")
+    item = r.call(
+        "POST",
+        "/inventory/items",
+        reception,
+        json={
+            "sku": f"REC-{tag}",
+            "name": f"Guantes recorrido {tag}",
+            "category": "bioseguridad",
+            "unit": "caja",
+            "initial_quantity": "5",
+        },
+    )
+    r.check("Dar de alta un producto con 5 cajas", item.status_code == 201, item.text)
+    used = r.call(
+        "POST",
+        f"/inventory/items/{item.json().get('id')}/movements",
+        dentist,
+        json={"kind": "salida", "quantity": "2"},
+    )
+    r.check(
+        "Usar 2 cajas deja 3",
+        used.status_code == 201 and float(used.json()["item"]["quantity"]) == 3,
+        used.text,
+    )
     today = date.today().isoformat()
     income = r.call("GET", "/reports/income", admin, params={"from": today, "to": today})
     r.check("Reporte de ingresos", income.status_code == 200, income.text)
