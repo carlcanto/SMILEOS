@@ -35,6 +35,7 @@ async def read_reminder(session: AsyncSession, appointment_id: UUID) -> Reminder
                 PatientRecord.last_name,
                 PatientRecord.email,
                 UserRecord.full_name,
+                PatientRecord.deleted_at,
             )
             .join(PatientRecord, PatientRecord.id == AppointmentRecord.patient_id)
             .join(UserRecord, UserRecord.id == AppointmentRecord.dentist_id)
@@ -52,6 +53,7 @@ async def read_reminder(session: AsyncSession, appointment_id: UUID) -> Reminder
         patient_last_name=row[5],
         patient_email=row[6],
         dentist_name=row[7],
+        patient_deleted=row[8] is not None,
     )
 
 
