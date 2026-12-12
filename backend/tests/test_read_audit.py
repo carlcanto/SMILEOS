@@ -8,9 +8,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from app.modules.identity.domain.entities import Role
 from app.shared.config import Settings
 from tests.conftest import UserFactory, bearer, login, requires_database, run_sql
-from tests.test_clinical import ODONTOGRAM
+from tests.test_clinical import ODONTOGRAM, perio_tooth
 from tests.test_imaging import PNG
 from tests.test_patients import patient_body
 
@@ -81,6 +82,69 @@ def test_cada_lectura_de_la_ficha_queda_registrada(
     # Solo nombres de partes e ids: nada del contenido de la ficha.
     assert "Ana" not in str(rows) and "pano" not in str(rows)
     assert all(row[3] for row in rows)
+
+
+@requires_database
+def test_cada_lectura_del_expediente_queda_registrada(
+    audited: TestClient, make_user: UserFactory
+) -> None:
+    make_user()
+    admin = bearer(login(audited))
+    make_user("doctora@example.com", roles=(Role.ODONTOLOGO,), full_name="Marta Cruz")
+    dentist = bearer(login(audited, "doctora@example.com"))
+    patient_id = new_patient(audited, admin)
+    clinical = "/api/v1/clinical"
+    base = f"{clinical}/patients/{patient_id}"
+
+    def create(path: str, body: dict[str, Any]) -> str:
+        response = audited.post(f"{base}/{path}", json=body, headers=dentist)
+        assert response.status_code == 201, response.text
+        created: str = response.json()["id"]
+        return created
+
+    plan_id = create("plans", {"title": "Plan", "items": [{"phase": "1", "description": "Resina"}]})
+    evolution_id = create(
+        "evolutions",
+        {
+            "findings": "Caries oclusal en 26.",
+            "procedure": "Resina en 26.",
+            "instructions": "Sin indicaciones.",
+            "signature_name": "Dra. Marta Cruz",
+            "confirmed": True,
+        },
+    )
+    document_id = create(
+        "documents", {"document_type": "receta", "title": "Receta", "content": "Reposo"}
+    )
+    perio = audited.put(
+        f"{base}/periodontogram",
+        json={"data": {"teeth": [perio_tooth(16, [3, 3, 3, 3, 3, 3])]}},
+        headers=dentist,
+    )
+    assert perio.status_code == 201, perio.text
+    perio_id = perio.json()["id"]
+    reads = [
+        (f"{base}/plans", "plans", None),
+        (f"{clinical}/plans/{plan_id}", "plan", plan_id),
+        (f"{base}/evolutions", "evolutions", None),
+        (f"{clinical}/evolutions/{evolution_id}", "evolution", evolution_id),
+        (f"{base}/documents", "documents", None),
+        (f"{clinical}/documents/{document_id}", "document", document_id),
+        (f"{base}/odontogram/history", "odontogram_history", None),
+        (f"{base}/periodontogram", "periodontogram", None),
+        (f"{base}/periodontogram/history", "periodontogram_history", None),
+        (f"{clinical}/periodontogram/versions/{perio_id}", "periodontogram", perio_id),
+    ]
+    for url, _, _ in reads:
+        assert audited.get(url, headers=dentist).status_code == 200, url
+
+    rows = viewed()
+    assert {(row[0], row[1]) for row in rows} == {("patient", patient_id)}
+    assert [(row[2]["resource"], row[2].get("record_id")) for row in rows] == [
+        (resource, record_id) for _, resource, record_id in reads
+    ]
+    # Solo nombres de partes e ids: nada del contenido clínico.
+    assert "Caries" not in str(rows) and "Reposo" not in str(rows)
 
 
 @requires_database

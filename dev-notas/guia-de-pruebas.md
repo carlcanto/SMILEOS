@@ -1657,3 +1657,19 @@ e `image`), solo con ids.
 1. Con `AUDIT_READS=true`, abrir la ficha de un paciente con imágenes y una imagen.
 2. **Se espera:** en la bitácora, lecturas `record_viewed` con `resource` `images`, `image` e
    `image_content`, sin el nombre del archivo.
+
+## Todas las lecturas del expediente quedan en la bitácora
+
+### Qué cambió
+
+Solo una prueba, sin cambios en la API. Con `AUDIT_READS=true` ya se comprobaban la ficha, los
+antecedentes, los consentimientos, el odontograma y las imágenes. Ahora también se comprueban
+las otras diez consultas del expediente: planes, evoluciones y documentos (listado y uno), el
+historial del odontograma y el periodontograma (vigente, historial y una versión). Cada una deja
+un `record_viewed` con el nombre de la parte y su id, sin texto clínico.
+
+### Qué probar
+
+1. Con `AUDIT_READS=true`, como odontólogo abrir un plan, una evolución y un documento.
+2. **Se espera:** en la bitácora, tres `record_viewed` con `resource` `plan`, `evolution` y
+   `document` y el id de cada uno.
