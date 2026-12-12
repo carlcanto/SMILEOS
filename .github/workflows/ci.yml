@@ -82,10 +82,47 @@ jobs:
         continue-on-error: true
         run: npm audit --omit=dev --audit-level=high
 
-  images:
+  # Levanta el stack local completo (el mismo compose que se usa en la clínica), corre las
+  # migraciones, crea un administrador y comprueba la instalación por nginx y por la API.
+  stack:
     runs-on: ubuntu-latest
     needs: [backend, frontend]
+    defaults:
+      run:
+        working-directory: deploy
+    env:
+      COMPOSE_FILE: docker-compose.local.yml
+      ADMIN_EMAIL: admin@ci.local
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t smileos-backend:ci backend
-      - run: docker build -t smileos-frontend:ci -f frontend/Dockerfile .
+      - uses: astral-sh/setup-uv@v6
+      - name: Archivo .env con secretos de un solo uso
+        run: |
+          cp env/.env.local.example .env
+          sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 16)|" .env
+          sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -hex 32)|" .env
+          password="Ci-$(openssl rand -hex 12)"
+          echo "::add-mask::$password"
+          echo "ADMIN_PASSWORD=$password" >> "$GITHUB_ENV"
+      - name: Construir las imágenes
+        run: docker compose build
+      - name: Base de datos y migraciones
+        run: |
+          docker compose up -d --wait db
+          docker compose run --rm api alembic upgrade head
+      - name: Levantar api, worker y web
+        run: docker compose up -d --wait --wait-timeout 300
+      - name: Primer administrador
+        run: docker compose run --rm -e ADMIN_PASSWORD api python -m app.cli create-admin --email "$ADMIN_EMAIL" --name "Administrador CI"
+      - name: Verificación por nginx
+        run: VERIFY_EMAIL="$ADMIN_EMAIL" VERIFY_PASSWORD="$ADMIN_PASSWORD" ./verify.sh http://localhost --full
+      - name: Recorrido de la API
+        working-directory: backend
+        run: uv run --frozen python scripts/recorrido.py --email "$ADMIN_EMAIL"
+      - name: El worker sigue corriendo
+        run: |
+          test "$(docker compose ps --status running --quiet worker | wc -l)" = "1"
+          docker compose logs worker | grep -q worker_started
+      - name: Logs si algo falló
+        if: failure()
+        run: docker compose logs --no-color --tail 200
