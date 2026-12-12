@@ -1733,3 +1733,21 @@ Nube sin actualizar el documento. No cambia ningún valor ni el comportamiento.
 2. **Se espera:** cada variable de Render aparece en la lista, y las que faltan en Render se
    quedan con el valor de la columna "Por defecto". Sirve para revisar las que aún no se
    pegaron (`TRUSTED_PROXIES=*`, `WORKER_IN_API=true` y las de Supabase Storage).
+
+## Choques reales entre transacciones de la agenda
+
+### Qué cambió
+
+Solo pruebas, en `tests/test_agenda.py`. Una provoca en Postgres un bloqueo mutuo de verdad:
+dos transacciones agendan cada una una cita y luego otra que choca con la cita que la otra aún
+no confirma. Se comprueba que Postgres aborta una, que el backend la entrega como "reintentar"
+(lo que hace que agendar se repita solo y, si persiste, responda 409 `concurrent_conflict`), y que
+la otra guarda sus dos citas. La otra prueba comprueba que un error distinto (un paciente que no
+existe o un texto más largo que la columna) sale tal cual, sin confundirse con un choque de
+horario ni con un reintento. Antes este camino solo se probaba con un sustituto. No cambia el
+comportamiento.
+
+### Qué probar
+
+Nada a mano: el bloqueo mutuo solo se da con dos personas agendando en el mismo instante, y lo
+cubre la prueba automática.

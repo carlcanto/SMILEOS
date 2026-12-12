@@ -707,3 +707,113 @@ def test_si_el_choque_entre_transacciones_persiste_se_pide_reintentar() -> None:
         asyncio.run(use_case._retrying(always_conflict))
     assert error.value.code == "concurrent_conflict"
     assert calls == 3
+
+
+@requires_database
+def test_un_bloqueo_mutuo_real_en_la_base_se_convierte_en_reintento(
+    agenda: Agenda, make_user: UserFactory
+) -> None:
+    """Dos transacciones que se esperan una a la otra: Postgres aborta una (40P01) y el
+    repositorio la entrega como ``RetryableConflict``, que el caso de uso repite."""
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.modules.agenda.infrastructure.repositories import SqlAppointmentRepository
+
+    other_dentist = make_user("otro@example.com", roles=(Role.ODONTOLOGO,)).id
+    dentist = UUID(agenda.dentist_id)
+    patients = [UUID(agenda.patient_id)] + [
+        UUID(agenda.new_patient(f"8-900-{index}")) for index in range(1, 4)
+    ]
+    start = at(agenda.day, 10)
+
+    def appointment(patient: UUID, dentist_id: UUID) -> Appointment:
+        return Appointment(
+            patient_id=patient,
+            dentist_id=dentist_id,
+            starts_at=start,
+            ends_at=start + timedelta(minutes=30),
+            created_by=None,
+        )
+
+    assert TEST_DATABASE_URL is not None
+    database_url = TEST_DATABASE_URL
+
+    async def race() -> list[Any]:
+        engine = create_engine(database_url)
+        factory = create_session_factory(engine)
+        both_first = asyncio.Barrier(2)
+
+        async def side(session: AsyncSession, first: Appointment, second: Appointment) -> str:
+            repository = SqlAppointmentRepository(session)
+            await repository.add(first)
+            await both_first.wait()
+            # Cada una choca con la cita que la otra aún no confirma: se esperan entre sí.
+            await repository.add(second)
+            await session.commit()
+            return "confirmada"
+
+        async def one(first: Appointment, second: Appointment) -> Any:
+            async with factory() as session:
+                return await side(session, first, second)
+
+        try:
+            return list(
+                await asyncio.gather(
+                    one(appointment(patients[0], dentist), appointment(patients[2], other_dentist)),
+                    one(appointment(patients[1], other_dentist), appointment(patients[3], dentist)),
+                    return_exceptions=True,
+                )
+            )
+        finally:
+            await engine.dispose()
+
+    results = asyncio.run(race())
+    assert sorted(type(result).__name__ for result in results) == ["RetryableConflict", "str"], (
+        results
+    )
+    # La que perdió se deshizo entera; la otra guardó sus dos citas.
+    assert run_sql("SELECT count(*) FROM appointments") == [(2,)]
+
+
+@requires_database
+def test_otros_errores_de_la_base_no_se_disfrazan(agenda: Agenda) -> None:
+    """Un error que no es un choque de horario conocido sale tal cual: no se confunde con
+    un ``dentist_busy`` ni con un reintento."""
+    from sqlalchemy.exc import DBAPIError, IntegrityError
+
+    from app.modules.agenda.infrastructure.repositories import SqlAppointmentRepository
+    from app.shared.domain import RetryableConflict
+
+    start = at(agenda.day, 10)
+
+    assert TEST_DATABASE_URL is not None
+    database_url = TEST_DATABASE_URL
+
+    async def add(appointment: Appointment) -> None:
+        engine = create_engine(database_url)
+        try:
+            async with create_session_factory(engine)() as session:
+                await SqlAppointmentRepository(session).add(appointment)
+        finally:
+            await engine.dispose()
+
+    def appointment(**overrides: Any) -> Appointment:
+        values: dict[str, Any] = {
+            "patient_id": UUID(agenda.patient_id),
+            "dentist_id": UUID(agenda.dentist_id),
+            "starts_at": start,
+            "ends_at": start + timedelta(minutes=30),
+            "created_by": None,
+        }
+        values.update(overrides)
+        return Appointment(**values)
+
+    # Un paciente que no existe viola una clave foránea que no está en la tabla de choques.
+    with pytest.raises(IntegrityError, match="fk_appointments_patient_id_patients|foreign key"):
+        asyncio.run(add(appointment(patient_id=uuid4())))
+    # Un texto más largo que la columna es un error de datos, no un bloqueo mutuo.
+    with pytest.raises(DBAPIError) as error:
+        asyncio.run(add(appointment(treatment_type="x" * 121)))
+    assert not isinstance(error.value, IntegrityError)
+    assert not isinstance(error.value, RetryableConflict)
+    assert run_sql("SELECT count(*) FROM appointments") == [(0,)]
