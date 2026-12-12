@@ -31,10 +31,12 @@ class ProcedureRecord(Base):
     __tablename__ = "procedure_catalog"
     __table_args__ = (
         CheckConstraint("default_price IS NULL OR default_price >= 0", name="price_not_negative"),
+        # "d1110" y "D1110" son el mismo procedimiento.
+        Index(UNIQUE_PROCEDURE_CODE, text("lower(code)"), unique=True),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    code: Mapped[str] = mapped_column(String(20), unique=True)
+    code: Mapped[str] = mapped_column(String(20))
     name: Mapped[str] = mapped_column(String(120))
     category: Mapped[str | None] = mapped_column(String(60))
     default_price: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))

@@ -209,8 +209,9 @@ def test_consultorios_los_administra_el_administrador(agenda: Agenda) -> None:
     assert created.status_code == 201
     room = created.json()
     assert room["name"] == "Sillón 1" and room["active"] is True
-    duplicate = client.post(f"{API}/rooms", json={"name": "Sillón 1"}, headers=agenda.admin)
-    assert duplicate.status_code == 409 and error_code(duplicate) == "room_name_exists"
+    for name in ("Sillón 1", "SILLÓN 1", "sillón 1"):
+        duplicate = client.post(f"{API}/rooms", json={"name": name}, headers=agenda.admin)
+        assert duplicate.status_code == 409 and error_code(duplicate) == "room_name_exists", name
     patched = client.patch(
         f"{API}/rooms/{room['id']}", json={"active": False}, headers=agenda.admin
     )
