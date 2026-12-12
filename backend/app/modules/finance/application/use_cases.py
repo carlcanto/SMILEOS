@@ -96,8 +96,8 @@ class _FinanceUseCase:
             )
         )
 
-    async def _payment(self, payment_id: UUID) -> Payment:
-        payment = await self._d.payments.get(payment_id)
+    async def _payment(self, payment_id: UUID, *, for_update: bool = False) -> Payment:
+        payment = await self._d.payments.get(payment_id, for_update=for_update)
         if payment is None:
             raise payment_not_found()
         return payment
@@ -215,7 +215,9 @@ class VoidPayment(_FinanceUseCase):
     async def execute(
         self, actor_id: UUID, payment_id: UUID, reason: str, ctx: RequestContext
     ) -> Payment:
-        payment = await self._payment(payment_id)
+        # Con bloqueo: dos anulaciones a la vez, o una anulación y un cierre de caja,
+        # no pueden decidir sobre el mismo cobro con datos viejos.
+        payment = await self._payment(payment_id, for_update=True)
         if payment.voided:
             raise DomainError("payment_already_voided", "El cobro ya está anulado.")
         if payment.cash_closure_id is not None:

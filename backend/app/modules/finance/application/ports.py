@@ -7,7 +7,9 @@ from app.modules.finance.domain.entities import CashClosure, Payment, PaymentMet
 
 
 class PaymentRepository(Protocol):
-    async def get(self, payment_id: UUID) -> Payment | None: ...
+    async def get(self, payment_id: UUID, *, for_update: bool = False) -> Payment | None:
+        """Con ``for_update`` bloquea la fila hasta el fin de la transacción."""
+        ...
 
     async def get_by_key(self, idempotency_key: str) -> Payment | None: ...
 

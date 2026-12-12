@@ -922,3 +922,34 @@ lectura que falla (404, 403) no se registra. Apagado no cambia nada (D-06).
 ### Pruebas automáticas
 
 `backend/tests/test_read_audit.py`.
+
+## Anular cobros y documentos con bloqueo
+
+**Rama:** `cc/feat-anular-con-bloqueo`
+
+### Qué cambió
+
+Anular un cobro o un documento clínico ahora bloquea la fila mientras decide. Antes, con
+dos clics casi simultáneos (o dos personas a la vez):
+
+- un cobro o un documento podía quedar anulado varias veces, con el motivo de la última
+  anulación y una entrada repetida en la bitácora;
+- si alguien anulaba un cobro justo cuando otro cerraba la caja, la anulación terminaba
+  en error 500 (la base la frenaba, pero sin mensaje claro).
+
+Ahora la primera anulación gana, las demás reciben 409 `payment_already_voided` o
+`document_already_voided`, y si el cierre gana, la anulación recibe 409 `payment_closed`.
+
+### Qué probar
+
+1. Es una carrera de milisegundos y no se reproduce a mano con fiabilidad. Lo normal debe
+   seguir igual: anular un cobro abierto da 200; anularlo otra vez da 409
+   `payment_already_voided`; anular uno que ya entró en un cierre da 409 `payment_closed`.
+2. Lo mismo con un documento clínico (receta): 200 la primera vez, 409
+   `document_already_voided` la segunda.
+
+### Pruebas automáticas
+
+`backend/tests/test_finance.py` (20 anulaciones a la vez; anulaciones y cierres a la vez,
+con el cierre cuadrado) y `backend/tests/test_clinical.py` (10 anulaciones a la vez de una
+receta).
