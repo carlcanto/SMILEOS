@@ -30,6 +30,23 @@ STATUS_BY_CODE: dict[str, int] = {
     "invalid_birth_date": 422,
     "invalid_consent_date": 422,
     "required_field": 422,
+    "appointment_not_found": 404,
+    "room_not_found": 404,
+    "dentist_not_found": 404,
+    "dentist_busy": 409,
+    "room_busy": 409,
+    "patient_busy": 409,
+    "already_rescheduled": 409,
+    "room_name_exists": 409,
+    "appointment_closed": 409,
+    "invalid_transition": 409,
+    "appointment_not_started": 409,
+    "concurrent_conflict": 409,
+    "invalid_period": 422,
+    "invalid_reasons": 422,
+    "invalid_schedule": 422,
+    "invalid_status": 422,
+    "appointment_in_past": 422,
 }
 
 

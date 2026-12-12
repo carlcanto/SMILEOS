@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.bootstrap import ensure_bootstrap_admin
 from app.migrations import upgrade_to_head
+from app.modules.agenda.api.router import router as agenda_router
 from app.modules.identity.api.router import router as identity_router
 from app.modules.identity.composition import build_runtime
 from app.modules.patients.api.router import router as patients_router
@@ -86,4 +87,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(public_config.router)
     app.include_router(identity_router)
     app.include_router(patients_router)
+    app.include_router(agenda_router)
     return app
