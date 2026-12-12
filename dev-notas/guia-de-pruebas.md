@@ -855,3 +855,22 @@ siempre. En el stack local `TRUSTED_PROXIES` ya viene definido; en Render hay qu
 2. Con la API sin `TRUSTED_PROXIES` (por ejemplo, en Render antes de agregarla): fallar con
    40 correos distintos y luego entrar con una cuenta válida. **Espera:** entra; en la
    bitácora no hay `login_locked` con `scope` `ip`.
+
+## Logs sin datos en errores inesperados
+
+**Rama:** `cc/feat-logs-sin-datos`
+
+### Qué cambió
+
+Si la base de datos falla de forma inesperada (un error 500), la traza que queda en los
+logs ya no incluye los datos enviados: SQLAlchemy oculta los parámetros y se borran los
+valores que Postgres y asyncpg copian en sus mensajes (por ejemplo `Key (email)=(…)` o
+`Failing row contains (…)`). Quedan el tipo de error, la consulta sin valores y la traza
+del código. Antes, un 500 de ese tipo habría escrito en los logs el nombre o el correo del
+paciente.
+
+### Qué probar
+
+1. No hay forma normal de provocar un 500 desde la web; la prueba es automática:
+   `backend/tests/test_logging_privacy.py` provoca un duplicado, una restricción y una
+   conversión inválida con un correo y un nombre, y verifica que no salen en el log.
