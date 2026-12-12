@@ -577,3 +577,87 @@ def test_periodontograma(clinic: Clinic) -> None:
         f"{API}/patients/{body['id']}/periodontogram", json={"data": data}, headers=clinic.dentist
     )
     assert missing.status_code == 404 and error_code(missing) == "patient_not_found"
+
+
+@requires_database
+def test_la_fase_solo_toma_procedimientos_activos(clinic: Clinic) -> None:
+    retired = clinic.post("/procedures", {"code": "D9999", "name": "Retirado"}, clinic.admin)
+    current = clinic.post("/procedures", {"code": "D1110", "name": "Profilaxis"}, clinic.admin)
+    retired_id, current_id = retired.json()["id"], current.json()["id"]
+    clinic.client.patch(
+        f"{API}/procedures/{retired_id}", json={"active": False}, headers=clinic.admin
+    )
+    item = {"phase": "Fase 1", "description": "Higiene"}
+    refused = clinic.post(
+        f"/patients/{clinic.patient_id}/plans",
+        {"title": "Plan", "items": [{**item, "procedure_id": retired_id}]},
+    )
+    assert refused.status_code == 404 and error_code(refused) == "procedure_not_found"
+    plan = clinic.post(
+        f"/patients/{clinic.patient_id}/plans",
+        {"title": "Plan", "items": [{**item, "procedure_id": current_id}]},
+    ).json()
+    item_url = f"{API}/plans/{plan['id']}/items/{plan['items'][0]['id']}"
+    to_retired = clinic.client.patch(
+        item_url, json={"procedure_id": retired_id}, headers=clinic.dentist
+    )
+    assert to_retired.status_code == 404 and error_code(to_retired) == "procedure_not_found"
+    assert clinic.get(f"/plans/{plan['id']}").json()["items"][0]["procedure_id"] == current_id
+    cleared = clinic.client.patch(item_url, json={"procedure_id": None}, headers=clinic.dentist)
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["items"][0]["procedure_id"] is None
+
+
+@requires_database
+def test_evolucion_con_cita_futura_o_cancelada(clinic: Clinic) -> None:
+    url = f"/patients/{clinic.patient_id}/evolutions"
+    day = datetime.now(PANAMA).date() + timedelta(days=5)
+
+    def book(hour: int) -> str:
+        start = datetime.combine(day, time(hour), tzinfo=PANAMA)
+        response = clinic.client.post(
+            "/api/v1/agenda/appointments",
+            json={
+                "patient_id": clinic.patient_id,
+                "dentist_id": clinic.dentist_id,
+                "starts_at": start.isoformat(),
+                "ends_at": (start + timedelta(minutes=30)).isoformat(),
+                "reasons": ["Control"],
+            },
+            headers=clinic.reception,
+        )
+        assert response.status_code == 201, response.text
+        appointment_id: str = response.json()["id"]
+        return appointment_id
+
+    future = book(9)
+    early = clinic.post(url, clinic.evolution(appointment_id=future))
+    assert early.status_code == 409 and error_code(early) == "appointment_not_started"
+    cancelled = book(10)
+    response = clinic.client.post(
+        f"/api/v1/agenda/appointments/{cancelled}/status",
+        json={"status": "cancelada", "reason": "El paciente avisó"},
+        headers=clinic.reception,
+    )
+    assert response.status_code == 200, response.text
+    run_sql(
+        "UPDATE appointments SET starts_at = now() - interval '1 hour', "
+        "ends_at = now() - interval '30 minutes' WHERE id = :id",
+        id=cancelled,
+    )
+    late = clinic.post(url, clinic.evolution(appointment_id=cancelled))
+    assert late.status_code == 409 and error_code(late) == "invalid_transition"
+    assert run_sql("SELECT count(*) FROM evolutions") == [(0,)]
+
+    # Citar una fase sin cambiar su estado, o con el estado que ya tiene, no la toca.
+    plan = clinic.post(
+        f"/patients/{clinic.patient_id}/plans",
+        {"title": "Plan", "items": [{"phase": "Operatoria", "description": "Resina 26"}]},
+    ).json()
+    item_id = plan["items"][0]["id"]
+    for extra in ({}, {"plan_item_status": "propuesto"}):
+        signed = clinic.post(url, clinic.evolution(plan_item_id=item_id, **extra))
+        assert signed.status_code == 201, signed.text
+    item = clinic.get(f"/plans/{plan['id']}").json()["items"][0]
+    assert item["status"] == "propuesto" and item["start_date"] is None
+    assert audit("treatment_plan_item_updated") == []

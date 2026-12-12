@@ -1590,3 +1590,25 @@ la búsqueda sin signos tarda unos 70 ms por palabra con 20.000 pacientes.
 
 1. Correr el recorrido como dice "Recorrido rápido antes de probar a mano".
 2. **Se espera:** "32 de 32 pasos bien", con la línea "Buscar la cédula sin guiones".
+
+## Pruebas para reglas que no tenían una
+
+### Qué cambió
+
+Solo pruebas, sin cambios en la API. Ahora se comprueban cinco reglas que ya existían:
+
+- Una evolución con una cita que aún no empieza da 409 `appointment_not_started`, y con una
+  cita cancelada da 409 `invalid_transition`; en ambos casos no se guarda nada.
+- Citar una fase del plan en una evolución sin cambiar su estado no la modifica.
+- Una fase no acepta un procedimiento desactivado del catálogo: 404 `procedure_not_found`.
+- Un cobro con la cita de otro paciente da 422 `appointment_patient_mismatch`.
+- La disponibilidad de un odontólogo que no existe da 404 `dentist_not_found`, y el listado de
+  cierres de caja con el periodo al revés da 422 `invalid_period`.
+
+### Qué probar
+
+1. Agendar una cita para mañana y, como odontólogo, firmar una evolución que la cite.
+2. **Se espera:** 409 con "Solo se marca como atendida una cita que ya empezó." y la cita sigue
+   confirmada.
+3. Desactivar un procedimiento del catálogo y elegirlo en una fase del plan.
+4. **Se espera:** 404 `procedure_not_found` y la fase no cambia.

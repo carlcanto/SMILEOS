@@ -622,3 +622,34 @@ def test_anular_y_cerrar_a_la_vez_deja_el_cierre_cuadrado(caja: Caja, settings: 
             id=str(closure.id),
         ) == [(closure.voided_count,)]
     assert run_sql("SELECT count(*) FROM payments WHERE cash_closure_id IS NULL") == [(0,)]
+
+
+@requires_database
+def test_cobro_con_la_cita_de_otro_paciente_y_cierres_al_reves(caja: Caja) -> None:
+    other = caja.new_patient("8-777-999")
+    dentist_id = str(run_sql("SELECT id FROM users WHERE email = 'doctora@example.com'")[0][0])
+    start = (datetime.now(UTC) + timedelta(days=3)).replace(minute=0, second=0, microsecond=0)
+    booked = caja.post(
+        "/agenda/appointments",
+        {
+            "patient_id": other,
+            "dentist_id": dentist_id,
+            "starts_at": start.isoformat(),
+            "ends_at": (start + timedelta(minutes=30)).isoformat(),
+            "reasons": ["Control"],
+        },
+    )
+    assert booked.status_code == 201, booked.text
+    wrong = caja.pay(appointment_id=booked.json()["id"])
+    assert wrong.status_code == 422 and error_code(wrong) == "appointment_patient_mismatch"
+    assert run_sql("SELECT count(*) FROM payments") == [(0,)]
+    ok = caja.pay(patient_id=other, appointment_id=booked.json()["id"])
+    assert ok.status_code == 201 and ok.json()["appointment_id"] == booked.json()["id"]
+
+    now = datetime.now(UTC)
+    backwards = caja.client.get(
+        f"{API}/cash-closures",
+        params={"from": now.isoformat(), "to": (now - timedelta(days=1)).isoformat()},
+        headers=caja.reception,
+    )
+    assert backwards.status_code == 422 and error_code(backwards) == "invalid_period"
