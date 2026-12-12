@@ -20,15 +20,12 @@ from app.modules.inventory.infrastructure.orm import (
     InventoryItemRecord,
     InventoryMovementRecord,
 )
-from app.modules.patients.domain.entities import normalize_search_text
 from app.shared.domain import DomainError
+from app.shared.search import normalize_search_text
+from app.shared.search_sql import search_conditions
 
 _ITEM_FIELDS = [f.name for f in fields(Item) if f.name not in {"category", "quantity"}]
 _MOVEMENT_FIELDS = [f.name for f in fields(Movement) if f.name != "kind"]
-
-
-def _escape_like(term: str) -> str:
-    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def _stock() -> Any:
@@ -113,10 +110,7 @@ class SqlInventoryRepository:
             statement = statement.where(InventoryItemRecord.archived_at.is_(None))
         if category is not None:
             statement = statement.where(InventoryItemRecord.category == category.value)
-        for term in normalize_search_text(search).split():
-            statement = statement.where(
-                InventoryItemRecord.search_text.like(f"%{_escape_like(term)}%", escape="\\")
-            )
+        statement = statement.where(*search_conditions(InventoryItemRecord.search_text, search))
         statement = statement.order_by(InventoryItemRecord.name, InventoryItemRecord.sku)
         rows = (await self._session.execute(statement)).all()
         return [_item(record, quantity) for record, quantity in rows]

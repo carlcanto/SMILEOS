@@ -307,6 +307,8 @@ def test_busqueda_filtros_y_resumen(bodega: Bodega) -> None:
     assert names("q=LIDOCAINA") == ["Anestesia lidocaína 2%"]
     assert names("q=algodon rollo") == ["Algodón en rollo"]
     assert names("q=100%") == []
+    assert names("q=esp5") == ["Espejo bucal #5"]
+    assert names("q=RESA2") == ["Resina A2"]
     assert names("category=material_odontologico") == ["Algodón en rollo", "Resina A2"]
     assert names("stock=bajo") == ["Algodón en rollo", "Anestesia lidocaína 2%"]
     assert names("stock=agotado") == ["Algodón en rollo"]
