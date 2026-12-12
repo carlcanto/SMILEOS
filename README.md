@@ -40,6 +40,14 @@ VERIFY_EMAIL=admin@clinica.local VERIFY_PASSWORD='...' deploy/verify.sh http://l
 
 El mismo script verifica la nube, apuntando a la dirección de la API de Render.
 
+Recorrido de punta a punta de la API local (crea sus propios datos de prueba, así que se usa en
+una base de prueba, nunca en la de la clínica):
+
+```bash
+cd backend
+ADMIN_PASSWORD='...' uv run python scripts/recorrido.py --email admin@clinica.local
+```
+
 ## Nube (presentación de la tesis)
 
 Supabase + Render + Vercel, solo con datos ficticios. El backend crea las tablas y el
@@ -62,7 +70,7 @@ Pruebas y calidad (`TEST_DATABASE_URL` apunta a una base de pruebas):
 
 ```bash
 uv run ruff check . && uv run ruff format --check .
-uv run mypy app tests
+uv run mypy app tests scripts
 TEST_DATABASE_URL=postgresql+asyncpg://smileos:smileos@127.0.0.1:5432/smileos_test uv run pytest --cov=app
 ```
 
@@ -86,8 +94,18 @@ El inicio de sesión usa la API del backend (correo y contraseña del usuario cr
 - [ADR-0004 Autenticación propia](docs/adr/0004-autenticacion-propia-jwt-y-refresh-rotativo.md)
 - [ADR-0005 Esquema y administrador inicial en cualquier Supabase](docs/adr/0005-esquema-y-administrador-inicial-en-cualquier-supabase.md)
 - [ADR-0006 Integración del frontend con la API de sesión](docs/adr/0006-integracion-del-frontend-con-la-api-de-sesion.md)
+- [ADR-0007 Pacientes: borrado lógico y búsqueda normalizada](docs/adr/0007-pacientes-borrado-logico-y-busqueda-normalizada.md)
+- [ADR-0008 Agenda sin solapes en la base](docs/adr/0008-agenda-exclusion-en-la-base-y-cola-en-la-misma-transaccion.md)
+- [ADR-0009 Expediente: notas firmadas y odontograma versionado](docs/adr/0009-expediente-notas-firmadas-y-odontograma-como-datos.md)
+- [ADR-0010 Imágenes en disco local o Supabase Storage](docs/adr/0010-imagenes-puerto-filestorage-local-y-supabase.md)
+- [ADR-0011 Finanzas: cobro idempotente y numeración](docs/adr/0011-finanzas-cobro-idempotente-y-numeracion-por-secuencia.md)
+- [ADR-0012 Notificaciones y alertas](docs/adr/0012-notificaciones-worker-con-reintentos-y-alertas-en-pantalla.md)
+- [ADR-0013 Reportes, bitácora e inventario](docs/adr/0013-reportes-de-solo-lectura-e-inventario-por-movimientos.md)
+- [ADR-0014 Endurecimiento y respaldos](docs/adr/0014-endurecimiento-limite-de-intentos-ip-real-y-respaldos.md)
+- [ADR-0015 Registro opcional de lecturas de la ficha](docs/adr/0015-registro-opcional-de-lecturas-de-la-ficha.md)
 - [Integración del frontend con el backend](docs/integracion-frontend.md)
 - [Despliegue en la nube](docs/despliegue-nube.md)
+- [Matriz de permisos de la API](docs/seguridad/matriz-de-permisos.md) y [revisión OWASP Top 10](docs/seguridad/owasp-top10.md)
 - Bitácora: [S0](docs/sprints/S0.md), [S1](docs/sprints/S1.md) y [S1b](docs/sprints/S1b.md)
 
 ## Ramas
