@@ -1535,3 +1535,26 @@ prueba falla si un cambio futuro rompe la regla.
 
 1. Desde `backend/`, `uv run pytest tests/test_architecture.py`.
 2. **Se espera:** 2 pruebas correctas.
+
+# Después del commit 94c4183 (etiqueta `pruebas-2026-12-12`)
+
+Lo que sigue entró a `cc/dev` después del commit que se probó el 12-dic. No está en esa
+etiqueta; se prueba en la siguiente ronda.
+
+## La documentación de `/docs` muestra el formato real de los errores
+
+### Qué cambió
+
+`/docs` y `/openapi.json` describían los errores 422 con el formato propio de FastAPI
+(`{"detail": [...]}`), pero la API siempre responde `{"error": {"code", "message",
+"request_id", "details"}}`. Ahora cada operación documenta su 422 con ese formato
+(`ErrorResponse`), las que piden sesión documentan también el 401, y las respuestas correctas
+dicen "Respuesta correcta" en vez de "Successful Response". La API no cambia, solo su
+documentación.
+
+### Qué probar
+
+1. Abrir `/docs`, desplegar `POST /api/v1/patients` y mirar sus respuestas.
+2. **Se espera:** 201 (o 200) "Respuesta correcta", 401 "Falta la sesión o ya venció." y 422
+   "Los datos enviados no son válidos." con el esquema `ErrorResponse`.
+3. Al final de la página, en "Schemas", no aparece `HTTPValidationError`.
