@@ -24,7 +24,8 @@ local completo (`deploy/`), la API está detrás de nginx en `/api/v1`.
 Si ya tiene una base creada con lo que hay en `main` (migración `0003`, con usuarios), no hace
 falta empezar de cero: `uv run alembic upgrade head` la lleva a `0014`.
 **Espera:** los usuarios y sus roles siguen ahí, entran con la misma contraseña y los campos
-nuevos de usuario quedan vacíos.
+nuevos de usuario quedan vacíos. CI lo comprueba en cada cambio con
+`test_una_base_de_main_con_usuarios_sube_a_la_ultima`.
 
 Las pruebas automáticas, con una base de pruebas aparte:
 
