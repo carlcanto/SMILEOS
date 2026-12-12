@@ -11,6 +11,7 @@ import signal
 
 from app.modules.notifications.application.processor import OutboxProcessor
 from app.modules.notifications.composition import make_processor
+from app.shared.clinic_time import set_clinic_timezone
 from app.shared.config import Settings, get_settings
 from app.shared.db import create_session_factory, engine_for
 from app.shared.errors import is_database_unavailable
@@ -67,6 +68,7 @@ async def run(settings: Settings, stop: asyncio.Event) -> None:
 async def main() -> None:
     settings = get_settings()
     configure_logging(settings.log_level)
+    set_clinic_timezone(settings.clinic_timezone)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for signum in (signal.SIGTERM, signal.SIGINT):

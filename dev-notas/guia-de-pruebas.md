@@ -87,6 +87,7 @@ mejoras pequeñas, cada una con su sección al final:
 - Cambiar la contraseña cuenta los fallos para el mismo bloqueo del login.
 - La cédula se compara sin espacios y en mayúsculas, para no duplicar pacientes.
 - Consultorios y códigos de procedimiento únicos sin distinguir mayúsculas (migración `0014`).
+- De noche, las fechas de consentimientos y fases usan el día de Panamá y no el de UTC.
 
 Las decisiones nuevas de esta revisión son D-63 (cuánto crece la bitácora), D-64
 (citas de un paciente borrado), D-65 (citas de un odontólogo desactivado), D-66 (mensaje
@@ -1296,3 +1297,24 @@ distinguir mayúsculas, como ya hacía con los códigos de inventario. Es la mig
 3. Esperado: el segundo responde 409 `room_name_exists`.
 4. Crear el procedimiento con código `D2391` y después `d2391`.
 5. Esperado: el segundo responde 409 `procedure_code_exists`.
+
+## Fechas de noche con la hora de Panamá
+
+### Qué cambió
+
+La API tomaba "la fecha de hoy" en UTC. En Panamá, desde las 7 de la noche UTC ya es el
+día siguiente, así que de noche un consentimiento sin fecha quedaba fechado mañana, una
+fase de tratamiento terminada quedaba con fecha de fin de mañana, una fecha de nacimiento
+de mañana se aceptaba y "menor de edad" se calculaba con un día de adelanto. Ahora se usa
+la fecha de la clínica (`CLINIC_TIMEZONE`, por defecto `America/Panama`), y una zona
+horaria mal escrita impide arrancar en lugar de fallar en cada petición.
+
+### Qué probar
+
+1. Después de las 7:00 PM de Panamá, crear un paciente con un consentimiento sin fecha.
+2. Esperado: el consentimiento queda con la fecha de hoy en Panamá, no la de mañana.
+3. A la misma hora, terminar una fase de un plan de tratamiento.
+4. Esperado: la fecha de fin es la de hoy en Panamá.
+5. Sin esperar a la noche, las pruebas `test_de_noche_la_fecha_es_la_de_la_clinica` y
+   `test_de_noche_la_fase_terminada_lleva_la_fecha_de_la_clinica` fijan el reloj a las
+   9:00 PM de Panamá.

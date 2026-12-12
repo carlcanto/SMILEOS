@@ -28,6 +28,7 @@ from app.modules.patients.api.router import router as patients_router
 from app.modules.reports.api.router import router as reports_router
 from app.shared import health, public_config
 from app.shared.body_limit import BodySizeLimitMiddleware
+from app.shared.clinic_time import set_clinic_timezone
 from app.shared.config import Settings, get_settings
 from app.shared.db import create_session_factory, engine_for
 from app.shared.domain import DomainError
@@ -43,6 +44,7 @@ logger = logging.getLogger("app.access")
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
+    set_clinic_timezone(settings.clinic_timezone)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

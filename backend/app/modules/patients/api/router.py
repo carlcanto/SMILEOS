@@ -34,6 +34,7 @@ from app.modules.patients.composition import (
     make_update_patient,
 )
 from app.modules.patients.domain.entities import PatientStatus
+from app.shared.clinic_time import clinic_date
 from app.shared.domain import DomainError
 from app.shared.infrastructure import SystemClock
 from app.shared.schemas import Page
@@ -77,7 +78,7 @@ async def register_patient(
         consents=[c.to_input() for c in body.consents],
         ctx=ctx,
     )
-    return PatientDetailOut.from_detail(detail, _clock.now().date())
+    return PatientDetailOut.from_detail(detail, clinic_date(_clock.now()))
 
 
 @router.get("/{patient_id}")
@@ -89,7 +90,7 @@ async def get_patient(
         patient_id, include_deleted=Role.ADMIN in user.roles
     )
     await audit(patient_id, "patient")
-    return PatientDetailOut.from_detail(detail, _clock.now().date())
+    return PatientDetailOut.from_detail(detail, clinic_date(_clock.now()))
 
 
 @router.patch("/{patient_id}")
