@@ -1673,3 +1673,16 @@ un `record_viewed` con el nombre de la parte y su id, sin texto clínico.
 1. Con `AUDIT_READS=true`, como odontólogo abrir un plan, una evolución y un documento.
 2. **Se espera:** en la bitácora, tres `record_viewed` con `resource` `plan`, `evolution` y
    `document` y el id de cada uno.
+
+## Una consulta nueva de la ficha no puede quedar sin registro
+
+### Qué cambió
+
+Solo una prueba. `tests/test_read_audit.py` revisa el código de los routers de pacientes,
+expediente e imágenes: si alguien agrega un `GET` de la ficha sin el registro de lecturas, la
+prueba falla. Quedan fuera a propósito el listado y la búsqueda de pacientes y el catálogo de
+procedimientos, como ya pasaba.
+
+### Qué probar
+
+Nada a mano: lo cubre la prueba.
