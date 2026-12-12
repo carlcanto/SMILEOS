@@ -6,11 +6,22 @@ import uuid
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.shared.domain import DomainError
 
 logger = logging.getLogger("app.errors")
+
+# Texto que Postgres no puede guardar (el carácter nulo \u0000, por ejemplo): es un error
+# de quien envía los datos, no del servidor.
+_BAD_TEXT_SQLSTATES = frozenset({"22021", "22P05"})
+
+
+def _sqlstate(error: DBAPIError) -> str | None:
+    state = getattr(error.orig, "sqlstate", None) or getattr(error.orig, "pgcode", None)
+    return str(state) if state else None
+
 
 # Estado HTTP de cada código de error de negocio; un código desconocido es un 400.
 STATUS_BY_CODE: dict[str, int] = {
@@ -133,6 +144,18 @@ def register_error_handlers(app: FastAPI) -> None:
         return error_response(
             request, 422, "validation_error", "Los datos enviados no son válidos.", details
         )
+
+    @app.exception_handler(DBAPIError)
+    async def database_error(request: Request, exc: DBAPIError) -> JSONResponse:
+        if _sqlstate(exc) in _BAD_TEXT_SQLSTATES:
+            return error_response(
+                request,
+                422,
+                "invalid_characters",
+                "El texto enviado tiene caracteres no permitidos.",
+            )
+        logger.error("unhandled_error", exc_info=exc, extra={"path": request.url.path})
+        return error_response(request, 500, "internal_error", "Error interno del servidor.")
 
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:

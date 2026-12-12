@@ -1080,3 +1080,40 @@ que cuando la fase está citada en una evolución firmada.
    esto: el cobro anulado sigue siendo historia ligada a la fase.
 
 **Prueba automática:** `test_fase_propuesta_con_cobro_no_se_elimina`.
+
+## Errores 500 encontrados con datos al azar
+
+**Rama:** `cc/feat-errores-500-fuzz`
+
+### Qué cambió
+
+Se generaron unas 7.000 peticiones al azar a partir del contrato de la API (`/openapi.json`,
+con la herramienta Schemathesis) buscando respuestas 500. Salieron cinco casos y los cinco
+quedan como errores de quien envía los datos:
+
+| Caso | Antes | Ahora |
+| --- | --- | --- |
+| `GET /patients` o `GET /users` con `page` gigante (más de 9 cifras de 18) | 500 | 422 `validation_error`; `page` admite hasta 100.000 |
+| Texto con el carácter nulo `\u0000` en cualquier campo o búsqueda | 500 | 422 `invalid_characters`, sin devolver el texto |
+| `PATCH /patients/{id}` con `status`, `patient_type`, `cedula`, nombres o fecha en `null` | 500 | 422 `required_field` |
+| `POST /clinical/patients/{id}/documents` con `appointment_id` inexistente | 500 | 404 `appointment_not_found` |
+| El mismo documento con la cita de otro paciente | Se guardaba ligado a esa cita | 422 `appointment_patient_mismatch` (como evoluciones e imágenes) |
+
+Además, cuando hay un 500 de verdad, uvicorn imprime su propia traza ("Exception in ASGI
+application") con sus handlers de texto plano, sin pasar por el borrado de valores de
+"Logs sin datos": un correo o una cédula de un mensaje de Postgres podían quedar en el log.
+Ahora esa traza sale en JSON y con los valores borrados, igual que la de la aplicación.
+
+### Qué probar
+
+1. `GET /api/v1/patients?page=9223372036854775808`. **Espera:** 422.
+2. `PATCH /api/v1/patients/{id}` con `{"occupation": "a\u0000b"}`. **Espera:** 422
+   `invalid_characters`.
+3. `PATCH /api/v1/patients/{id}` con `{"status": null}`. **Espera:** 422 `required_field`.
+4. Emitir un documento con un `appointment_id` inventado (404) y con la cita de otro
+   paciente (422).
+
+**Pruebas automáticas:** `test_texto_con_caracter_nulo_y_pagina_enorme_son_422`,
+`test_editar_sin_cambios_no_audita_y_los_obligatorios_no_se_vacian`,
+`test_documento_con_cita_inexistente_o_de_otro_paciente` y
+`test_la_traza_de_uvicorn_tambien_pasa_por_redact`.

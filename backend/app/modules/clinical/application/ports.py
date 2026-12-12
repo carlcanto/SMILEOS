@@ -94,6 +94,12 @@ class PatientChecker(Protocol):
         ...
 
 
+class AppointmentOwner(Protocol):
+    async def patient_of(self, appointment_id: UUID) -> UUID | None:
+        """Paciente de la cita, o ``None`` si la cita no existe."""
+        ...
+
+
 class AppointmentAttendance(Protocol):
     async def execute(
         self, actor_id: UUID, appointment_id: UUID, patient_id: UUID, ctx: RequestContext

@@ -433,6 +433,33 @@ def test_evolucion_con_cita_que_no_corresponde(clinic: Clinic) -> None:
 
 
 @requires_database
+def test_documento_con_cita_inexistente_o_de_otro_paciente(clinic: Clinic) -> None:
+    appointment_id = clinic.started_appointment()
+    other = clinic.client.post(
+        "/api/v1/patients",
+        json={
+            "cedula": "8-999-222",
+            "first_name": "Ana",
+            "last_name": "Gómez",
+            "birth_date": "1985-01-20",
+        },
+        headers=clinic.reception,
+    ).json()["patient"]["id"]
+    body = {"document_type": "receta", "title": "Receta", "content": "Reposo"}
+    missing = clinic.post(
+        f"/patients/{clinic.patient_id}/documents", {**body, "appointment_id": str(uuid4())}
+    )
+    assert missing.status_code == 404 and error_code(missing) == "appointment_not_found"
+    wrong = clinic.post(f"/patients/{other}/documents", {**body, "appointment_id": appointment_id})
+    assert wrong.status_code == 422 and error_code(wrong) == "appointment_patient_mismatch"
+    assert run_sql("SELECT count(*) FROM clinical_documents") == [(0,)]
+    ok = clinic.post(
+        f"/patients/{clinic.patient_id}/documents", {**body, "appointment_id": appointment_id}
+    )
+    assert ok.status_code == 201 and ok.json()["appointment_id"] == appointment_id
+
+
+@requires_database
 def test_documentos_clinicos(clinic: Clinic) -> None:
     url = f"/patients/{clinic.patient_id}/documents"
     body = {"document_type": "receta", "title": "Receta", "content": "Ibuprofeno 400 mg c/8h"}

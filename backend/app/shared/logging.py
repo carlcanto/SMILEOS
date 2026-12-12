@@ -78,3 +78,10 @@ def configure_logging(level: str = "INFO") -> None:
     root.setLevel(level.upper())
     # Uvicorn ya imprime su propio acceso; el middleware de la app registra el suyo.
     logging.getLogger("uvicorn.access").disabled = True
+    # Uvicorn trae sus propios handlers de texto plano: con ellos, la traza de un error 500
+    # ("Exception in ASGI application") salía sin pasar por redact(). Se envían al handler
+    # JSON de la raíz.
+    for name in ("uvicorn", "uvicorn.error"):
+        uvicorn_logger = logging.getLogger(name)
+        uvicorn_logger.handlers = []
+        uvicorn_logger.propagate = True

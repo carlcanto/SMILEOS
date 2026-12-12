@@ -49,7 +49,7 @@ async def search_patients(
     q: Annotated[str | None, Query(max_length=100)] = None,
     status: PatientStatus | None = None,
     include_deleted: bool = False,
-    page: Annotated[int, Query(ge=1)] = 1,
+    page: Annotated[int, Query(ge=1, le=100_000)] = 1,
     per_page: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> Page[PatientSummaryOut]:
     """Búsqueda por cédula, nombres o teléfono, sin importar tildes ni mayúsculas."""
