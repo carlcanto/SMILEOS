@@ -4,7 +4,8 @@ Sirve para comprobar en un minuto que una instalación local responde como se es
 de probar a mano. Crea sus propios datos de prueba (una odontóloga, una recepcionista, un
 consultorio, un paciente, una cita, un odontograma, una evolución, una imagen, un producto de
 inventario y un cobro que luego anula), con nombres únicos en cada corrida, así que conviene
-usarlo en una base de prueba, nunca en la de la clínica. No cierra la caja ni toca datos que ya existan.
+usarlo en una base de prueba, nunca en la de la clínica. No cierra la caja ni toca datos que
+ya existan.
 
     ADMIN_PASSWORD='...' uv run python scripts/recorrido.py --email admin@ejemplo.com
 
