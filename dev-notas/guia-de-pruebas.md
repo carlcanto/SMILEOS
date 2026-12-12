@@ -1612,3 +1612,21 @@ Solo pruebas, sin cambios en la API. Ahora se comprueban cinco reglas que ya exi
    confirmada.
 3. Desactivar un procedimiento del catálogo y elegirlo en una fase del plan.
 4. **Se espera:** 404 `procedure_not_found` y la fase no cambia.
+
+## Género al dar el rol de odontólogo y horario de un odontólogo inexistente
+
+### Qué cambió
+
+Solo pruebas, sin cambios en la API:
+
+- Al editar un usuario sin género y darle el rol de odontólogo, la API pide el género
+  (422 `gender_required`) y no cambia sus roles; con el género, lo guarda.
+- Guardar el horario semanal de un odontólogo que no existe da 404 `dentist_not_found`.
+- La prueba de "anular y cerrar caja a la vez" falló una vez en una corrida completa en local
+  y no volvió a fallar en 137 corridas. No se encontró la causa en el código. Ahora, si vuelve
+  a fallar, el mensaje muestra lo que devolvió cada intento.
+
+### Qué probar
+
+1. En Usuarios, editar a una recepcionista sin género y marcarle también "Odontólogo".
+2. **Se espera:** "Selecciona el género del médico." y los roles no cambian.
