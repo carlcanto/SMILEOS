@@ -104,6 +104,10 @@ mejoras pequeñas, cada una con su sección al final:
 - El comprobante cambia comillas tipográficas y guiones largos por los simples.
 - Los errores dicen el nombre del campo en español ("El campo «nombre» no puede quedar vacío.")
   y el detalle de un 422 explica en español qué falló.
+- La búsqueda de pacientes e inventario también compara sin guiones ni apóstrofos
+  ("8123456" encuentra "8-123-456").
+- Los movimientos de inventario rechazan un periodo al revés (422 `invalid_period`).
+- Pruebas que vigilan que los textos recorten espacios y que el dominio respete sus capas.
 
 Las decisiones nuevas de esta revisión son D-63 (cuánto crece la bitácora), D-64
 (citas de un paciente borrado), D-65 (citas de un odontólogo desactivado), D-66 (mensaje
