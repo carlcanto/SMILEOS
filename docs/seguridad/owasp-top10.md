@@ -89,7 +89,7 @@ Pendiente: el frontend tiene 6 vulnerabilidades conocidas en sus dependencias (1
 | Límite también en nginx: 10 intentos por minuto por IP en `/api/v1/auth/login` | `deploy/nginx/default.conf` | prueba manual (guía S9) |
 | Misma respuesta y mismo tiempo para correo inexistente o contraseña mala (hash falso) | `Login` | `test_identity_auth.py` |
 | Política de contraseñas (al menos 10 caracteres y distinta del correo) | `password_policy.py` | `test_password_policy.py` |
-| Acceso de 15 minutos; refresco rotativo de 7 días con detección de reuso | ADR-0004 | `test_identity_auth.py` |
+| Acceso de 15 minutos; refresco rotativo de 7 días con detección de reuso. La revocación es atómica: dos peticiones simultáneas con el mismo token no abren dos sesiones (la segunda cuenta como reuso) | ADR-0004, `SqlRefreshTokenRepository.revoke` | `test_identity_auth.py` |
 | Cambiar la contraseña o desactivar cierra las demás sesiones | `ChangePassword`, `SetUserActive` | — |
 | **Restablecer por un administrador (S9)**: fija una contraseña nueva, cierra sesiones y quita el bloqueo | `ResetPassword` | `test_hardening.py` |
 
