@@ -230,3 +230,140 @@ comprueba que la garantía es de la base, no del código.
 - No envía los recordatorios (S7): solo los deja en la cola.
 - El frontend aún guarda las citas en `localStorage`; conectarlo es trabajo de Virgilio.
 - No impide agendar fuera del horario del odontólogo (D-13).
+
+## S4 — Expediente clínico
+
+**Rama:** `cc/feat-expediente` · **Migración:** `0008` · **ADR:** 0009
+
+### Qué cambió
+
+- Tablas `procedure_catalog`, `treatment_plans`, `treatment_plan_items`, `evolutions`,
+  `evolution_addenda`, `clinical_documents` y `dental_charts`, con RLS activado.
+- Las evoluciones firmadas y sus adendas no se pueden cambiar ni borrar: lo impide la base.
+- Firmar una evolución con `appointment_id` deja la cita `atendida` en la misma operación.
+- El odontograma y el periodontograma se guardan como datos validados y por versiones.
+- Endpoints bajo `/api/v1/clinical` (permisos en D-18):
+
+| Método y ruta | Qué hace | Quién |
+| --- | --- | --- |
+| `GET /clinical/procedures` | Catálogo activo (`include_inactive=true` para todo) | personal clínico |
+| `POST /clinical/procedures`, `PATCH /clinical/procedures/{id}` | Crear, editar o desactivar | `admin` |
+| `GET` y `POST /clinical/patients/{id}/plans` | Planes del paciente; crear uno con sus fases | ver: personal clínico; crear: odontólogo o admin |
+| `GET` y `PATCH /clinical/plans/{id}` | Ver; cambiar título o notas | igual |
+| `POST /clinical/plans/{id}/items` | Agregar una fase | odontólogo o admin |
+| `PATCH` y `DELETE /clinical/plans/{id}/items/{item}` | Editar una fase; borrar solo si está `propuesto` | odontólogo o admin |
+| `GET` y `POST /clinical/patients/{id}/evolutions` | Evoluciones (más reciente primero); firmar una | odontólogo o admin |
+| `GET /clinical/evolutions/{id}`, `POST .../addenda` | Ver; agregar adenda | odontólogo o admin |
+| `GET` y `POST /clinical/patients/{id}/documents` | Documentos; emitir uno | odontólogo o admin |
+| `GET /clinical/documents/{id}`, `POST .../void` | Ver; anular con motivo | odontólogo o admin |
+| `GET` y `PUT /clinical/patients/{id}/odontogram` | Última versión (o `null`); guardar versión nueva | odontólogo o admin |
+| `GET .../odontogram/history`, `GET /clinical/odontogram/versions/{id}` | Historial; una versión | odontólogo o admin |
+| Lo mismo con `periodontogram` | La respuesta trae además `summary` | odontólogo o admin |
+
+Formato del odontograma (D-19, D-20):
+
+```json
+{
+  "dentition": "permanente",
+  "teeth": [
+    {"tooth": 16, "findings": ["endodoncia", "corona"]},
+    {"tooth": 26, "surfaces": {"O": "caries", "M": "obturacion_resina"}, "note": "Control"}
+  ]
+}
+```
+
+`dentition` es `permanente` (11–48), `temporal` (51–85) o `mixta`. Hallazgos del diente:
+`ausente`, `extraido`, `extraccion_indicada`, `implante`, `corona`, `corona_indicada`,
+`endodoncia`, `endodoncia_indicada`, `protesis_fija`, `protesis_removible`, `fracturado`,
+`en_erupcion`, `retenido`, `movilidad`. Superficies `O`, `M`, `D`, `V`, `L` con
+`caries`, `obturacion_resina`, `obturacion_amalgama`, `obturacion_ionomero`,
+`obturacion_temporal`, `sellante`, `sellante_indicado`, `fractura`, `desgaste`.
+
+Periodontograma (solo dientes permanentes; seis sitios en el orden de D-21):
+
+```json
+{"teeth": [{"tooth": 16, "probing_depth": [3, 4, 6, 2, 2, 2],
+            "gingival_margin": [0, 0, 0, -1, 0, 0],
+            "bleeding": [true, true, false, false, false, false],
+            "mobility": 1}]}
+```
+
+### Cómo probarlo
+
+Necesita un token de `admin`, uno de un usuario `odontologo` y uno de `recepcion`, y un
+paciente de S2 (anote su `id`).
+
+1. Como `admin`, `POST /api/v1/clinical/procedures` con
+   `{"code": "D2391", "name": "Resina una superficie", "default_price": "45.00"}`.
+   **Espera:** 201. Repetirlo da 409 `procedure_code_exists`; como odontólogo da 403.
+2. Como odontólogo, `POST /api/v1/clinical/patients/{paciente}/plans`:
+
+   ```json
+   {"title": "Rehabilitación", "items": [
+     {"phase": "Fase 1", "description": "Profilaxis", "estimated_cost": "40.00"},
+     {"phase": "Fase 2", "description": "Resinas", "teeth": [26, 36],
+      "estimated_cost": "90.00", "procedure_id": "<procedimiento>"}
+   ]}
+   ```
+
+   **Espera:** 201, `total_estimated: "130.00"`, `progress_percent: 0`, fases 1 y 2. Como
+   `recepcion` el `GET` del plan funciona y el `POST` da 403.
+3. `PATCH .../plans/{plan}/items/{fase 1}` con `{"status": "completado"}`. **Espera:**
+   `progress_percent: 50` y `end_date` con la fecha de hoy. Con `"teeth": [19]` da 422
+   `invalid_teeth`.
+4. `DELETE` de la fase 1: 409 `plan_item_locked` (ya no está propuesta). Agregue una fase
+   nueva con `POST .../items` y bórrela: 200.
+5. Agende una cita confirmada del paciente (S3) y, para no esperar, muévala al pasado en
+   la base: `UPDATE appointments SET starts_at = now() - interval '1 hour', ends_at = now()
+   - interval '30 minutes' WHERE id = '<cita>';`
+6. Como odontólogo, `POST /api/v1/clinical/patients/{paciente}/evolutions`:
+
+   ```json
+   {"findings": "Caries oclusal en 26", "procedure": "Resina 26 O",
+    "instructions": "No comer en dos horas", "signature_name": "Dra. Marta Cruz",
+    "confirmed": true, "appointment_id": "<cita>",
+    "plan_item_id": "<fase 2>", "plan_item_status": "completado"}
+   ```
+
+   **Espera:** 201. La cita queda `atendida` (`GET /api/v1/agenda/appointments/{cita}`), su
+   recordatorio pasa a `cancelled` y la fase 2 queda `completado` con fechas. Sin
+   `confirmed: true` da 422; como `recepcion`, 403.
+7. Repita el paso 6 con la misma cita: 409 `evolution_already_recorded`. Agregue una adenda
+   con `POST /api/v1/clinical/evolutions/{evolución}/addenda` y `{"text": "Se indicó
+   flúor"}`: 201 con la adenda en la lista.
+8. En la base: `UPDATE evolutions SET findings = 'x';` y `DELETE FROM evolutions;`.
+   **Espera:** las dos fallan con "la nota clinica firmada es de solo insercion".
+9. Una evolución con la cita de otro paciente da 422 `appointment_patient_mismatch` y no
+   cambia la cita.
+10. `POST /api/v1/clinical/patients/{paciente}/documents` con
+    `{"document_type": "receta", "title": "Receta", "content": "Ibuprofeno 400 mg"}`.
+    **Espera:** 201. Anúlelo con `POST .../documents/{id}/void` y `{"reason": "Dosis"}`:
+    200; anularlo otra vez da 409 `document_already_voided`.
+11. `PUT /api/v1/clinical/patients/{paciente}/odontogram` con `{"data": <el ejemplo de
+    arriba>}`. **Espera:** 201 y el mismo `data` de vuelta, con todos los hallazgos y
+    superficies. `GET` del mismo endpoint lo devuelve igual. Guarde otra versión distinta y
+    revise `.../odontogram/history`: dos versiones, la más reciente primero; la primera se
+    ve completa en `/api/v1/clinical/odontogram/versions/{id}`.
+12. Odontograma inválido: diente `19`, diente `55` con `"dentition": "permanente"`,
+    superficie `"X"`, condición `"corona"` en una superficie o un campo extra. **Espera:**
+    422 en cada caso, sin el valor enviado en la respuesta.
+13. `PUT .../periodontogram` con el ejemplo de arriba. **Espera:** 201 con `summary`:
+    `sites_4mm_or_more: 2`, `sites_6mm_or_more: 1`, `bleeding_percent: 33.3`.
+14. En `audit_log`: `procedure_created`, `treatment_plan_created`,
+    `treatment_plan_item_updated`, `evolution_signed`, `evolution_addendum_added`,
+    `clinical_document_issued`, `clinical_document_voided`, `odontogram_recorded` y
+    `periodontogram_recorded`. Ninguna guarda hallazgos, procedimientos, dosis ni dientes.
+
+### Pruebas automáticas
+
+`backend/tests/test_clinical.py` (10 pruebas). La que cumple el criterio del sprint es
+`test_odontograma_se_guarda_y_recupera_sin_perder_simbolos`. También
+`test_evolucion_firmada_atiende_la_cita_y_no_se_edita` (cita atendida en la misma
+operación y disparadores de la base) y `test_evolucion_con_cita_que_no_corresponde` (nada
+queda a medias si falla).
+
+### Lo que todavía no hace
+
+- No genera PDF de recetas ni documentos: el frontend arma la impresión (D-24).
+- No adjunta radiografías ni fotos al expediente: eso es S5.
+- No registra quién consultó un expediente (solo escrituras); se revisa en S8.

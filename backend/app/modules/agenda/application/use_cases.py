@@ -556,3 +556,46 @@ class Availability:
             dentist_id, day_start, day_start + timedelta(days=1)
         )
         return free_slots(day, self._zone, blocks, busy, duration, self._clock.now())
+
+
+class MarkAttended:
+    """Para el expediente: al firmar la evolución de una cita, la cita queda atendida.
+
+    No confirma la transacción: la confirma quien la llama, junto con la evolución. Acepta
+    una cita confirmada que ya empezó, o una ya atendida (la evolución se escribe después).
+    """
+
+    def __init__(self, deps: AgendaDeps) -> None:
+        self._d = deps
+
+    async def execute(
+        self, actor_id: UUID, appointment_id: UUID, patient_id: UUID, ctx: RequestContext
+    ) -> None:
+        current = await self._d.appointments.get(appointment_id, for_update=True)
+        if current is None:
+            raise appointment_not_found()
+        if current.patient_id != patient_id:
+            raise DomainError(
+                "appointment_patient_mismatch", "La cita no corresponde a ese paciente."
+            )
+        if current.status is AppointmentStatus.ATENDIDA:
+            return
+        if current.status is not AppointmentStatus.CONFIRMADA:
+            raise DomainError("invalid_transition", "Solo se atiende una cita confirmada.")
+        if current.starts_at > self._d.clock.now():
+            raise DomainError(
+                "appointment_not_started",
+                "Solo se marca como atendida una cita que ya empezó.",
+            )
+        await self._d.appointments.save(replace(current, status=AppointmentStatus.ATENDIDA))
+        await self._d.outbox.cancel_pending(AGGREGATE, current.id)
+        await self._d.audit.record(
+            _event(
+                "appointment_status_changed",
+                actor_id,
+                AGGREGATE,
+                current.id,
+                ctx,
+                {"from": current.status.value, "to": AppointmentStatus.ATENDIDA.value},
+            )
+        )
