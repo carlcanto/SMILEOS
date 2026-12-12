@@ -1185,3 +1185,26 @@ traza, y sigue intentando.
 **Pruebas automáticas:** `test_base_caida_responde_503_sin_traza`,
 `test_base_que_se_apaga_o_pierde_la_conexion_es_503` y `test_error_de_disco_sigue_siendo_500`
 (en `test_errors.py`), y `test_con_la_base_caida_el_worker_avisa_sin_traza`.
+
+## Límite de tamaño de las peticiones
+
+### Qué cambió
+
+En local nginx ya cortaba en 25 MB, pero en la nube la API se publica sin nginx y no tenía
+límite: una sola petición de 300 MB, incluso sin sesión, se cargaba entera en memoria y
+subía el proceso de unos 120 MB a unos 730 MB (el plan gratuito de Render da 512 MB). Ahora
+la propia API responde 413 `payload_too_large` ("La petición es demasiado grande.") antes
+de leer el cuerpo si pasa de 1 MB en JSON, o de `MAX_UPLOAD_MB` más 1 MB en una subida de
+imagen. Si el cuerpo llega por partes, sin tamaño declarado, corta en cuanto lo supera. Con
+la misma petición de 300 MB el proceso se queda en unos 125 MB. Los valores quedan en D-67.
+
+### Qué probar
+
+1. Directo a la API (puerto 8001 en local):
+   `head -c 2000000 /dev/zero | curl -s -X POST http://127.0.0.1:8001/api/v1/auth/login -H 'content-type: application/json' --data-binary @-`.
+   **Espera:** 413 con `payload_too_large`.
+2. Subir una imagen normal desde la ficha del paciente. **Espera:** se guarda como siempre.
+3. Subir un archivo más grande que `MAX_UPLOAD_MB` (20 MB por defecto). **Espera:** 413.
+   Por nginx el mensaje es el mismo mientras el archivo pese menos de 25 MB.
+
+**Pruebas automáticas:** `test_body_limit.py`.

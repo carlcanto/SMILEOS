@@ -54,6 +54,9 @@ para el dueño (`umask 077`) [POR CONFIRMAR, D-51].
   movimientos de inventario de solo inserción (disparadores), notas clínicas firmadas que no
   se editan (ADR-0008, 0009, 0013).
 - Cobros idempotentes con `Idempotency-Key` (ADR-0011).
+- Tamaño máximo de cada petición en la propia API (1 MB en JSON, `MAX_UPLOAD_MB` más 1 MB
+  en subidas): sin él, en la nube, donde no hay nginx, una sola petición grande sin sesión
+  agotaba la memoria del servicio. Responde 413 `payload_too_large`.
 
 ## A05 — Configuración de seguridad incorrecta
 

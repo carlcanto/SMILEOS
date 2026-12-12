@@ -53,6 +53,8 @@ def is_database_unavailable(error: BaseException) -> bool:
     return False
 
 
+PAYLOAD_TOO_LARGE_MESSAGE = "La petición es demasiado grande."
+
 # Estado HTTP de cada código de error de negocio; un código desconocido es un 400.
 STATUS_BY_CODE: dict[str, int] = {
     "not_authenticated": 401,
@@ -152,7 +154,8 @@ def error_response(
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
-        return error_response(request, exc.status_code, f"http_{exc.status_code}", str(exc.detail))
+        code = "payload_too_large" if exc.status_code == 413 else f"http_{exc.status_code}"
+        return error_response(request, exc.status_code, code, str(exc.detail))
 
     @app.exception_handler(DomainError)
     async def domain_error(request: Request, exc: DomainError) -> JSONResponse:
