@@ -10,10 +10,12 @@ class DomainError(Exception):
     y los casos de uso no conocen HTTP.
     """
 
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(self, code: str, message: str, *, retry_after: int | None = None) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
+        # Segundos que el cliente debe esperar antes de reintentar (cabecera Retry-After).
+        self.retry_after = retry_after
 
 
 @dataclass(frozen=True)

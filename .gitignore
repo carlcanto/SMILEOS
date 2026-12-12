@@ -31,3 +31,5 @@ dist/
 /specs/
 /doc.save
 /.github/SmileOS*
+# Informes de ZAP (S9)
+deploy/zap-informe/

@@ -37,6 +37,10 @@ class ChangePasswordRequest(BaseModel):
     new_password: Password
 
 
+class ResetPasswordRequest(BaseModel):
+    new_password: Password
+
+
 class CreateUserRequest(BaseModel):
     email: Email
     full_name: FullName

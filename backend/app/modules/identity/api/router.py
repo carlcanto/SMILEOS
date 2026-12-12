@@ -16,6 +16,7 @@ from app.modules.identity.api.schemas import (
     DentistOut,
     LoginRequest,
     RefreshRequest,
+    ResetPasswordRequest,
     RoleOut,
     TokenResponse,
     UpdateUserRequest,
@@ -28,7 +29,9 @@ from app.modules.identity.composition import (
     make_login,
     make_logout,
     make_refresh,
+    make_reset_password,
     make_set_user_active,
+    make_unlock_login,
     make_update_user,
 )
 from app.modules.identity.domain.entities import ROLE_DESCRIPTIONS, Role
@@ -166,6 +169,27 @@ async def activate_user(
         admin, user_id, active=True, ctx=ctx
     )
     return UserOut.from_user(user)
+
+
+@users.post("/{user_id}/reset-password", status_code=204)
+async def reset_password(
+    user_id: UUID,
+    body: ResetPasswordRequest,
+    admin: AdminUser,
+    session: SessionDep,
+    runtime: RuntimeDep,
+    ctx: ContextDep,
+) -> Response:
+    await make_reset_password(session, runtime).execute(admin, user_id, body.new_password, ctx)
+    return Response(status_code=204)
+
+
+@users.post("/{user_id}/unlock", status_code=204)
+async def unlock_login(
+    user_id: UUID, admin: AdminUser, session: SessionDep, runtime: RuntimeDep, ctx: ContextDep
+) -> Response:
+    await make_unlock_login(session, runtime).execute(admin, user_id, ctx)
+    return Response(status_code=204)
 
 
 @roles.get("")

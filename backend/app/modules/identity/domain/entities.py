@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from uuid import UUID
 
@@ -49,3 +49,21 @@ class RefreshToken:
     token_hash: str
     expires_at: datetime
     revoked_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class LoginLimits:
+    """Política de intentos de login [POR CONFIRMAR, D-49]."""
+
+    max_failures: int
+    ip_max_failures: int
+    window: timedelta
+    lockout: timedelta
+
+
+def account_key(email: str) -> str:
+    return f"account:{email}"
+
+
+def ip_key(ip: str) -> str:
+    return f"ip:{ip}"

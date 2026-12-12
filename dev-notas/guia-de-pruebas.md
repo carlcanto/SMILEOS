@@ -691,3 +691,110 @@ sobre 5 unidades, salen cinco y la existencia queda en 0).
 - No exporta reportes a Excel o PDF; el frontend los presenta.
 - No descuenta insumos al atender una cita ni genera órdenes de compra (D-47).
 - No audita las lecturas de la ficha del paciente (D-06 sigue abierta).
+
+## S9 — Endurecimiento
+
+**Rama:** `cc/feat-endurecimiento` · **Migración:** `0013` · **ADR:** 0014 ·
+**Revisión:** `docs/seguridad/owasp-top10.md`
+
+### Qué cambió
+
+- **Límite de intentos de login:** 5 fallos seguidos en 15 minutos bloquean la cuenta 15
+  minutos; 30 fallos desde una IP la bloquean igual. Bloqueado, el login responde 429
+  `too_many_attempts` con `Retry-After`, exista o no el correo. nginx además corta a más
+  de 10 intentos por minuto por IP. La tabla `login_throttle` no guarda correos ni IPs
+  legibles. Valores en `LOGIN_MAX_FAILURES`, `LOGIN_IP_MAX_FAILURES`,
+  `LOGIN_WINDOW_MINUTES` y `LOGIN_LOCKOUT_MINUTES` (D-49).
+- **Admin:** `POST /api/v1/users/{id}/unlock` quita el bloqueo y
+  `POST /api/v1/users/{id}/reset-password` (`{"new_password": "..."}`) fija una contraseña
+  nueva, cierra sus sesiones y quita el bloqueo. Para su propia cuenta: 409
+  `self_password_reset` (use "cambiar contraseña").
+- **IP real en la bitácora:** `TRUSTED_PROXIES` (D-50). nginx reemplaza
+  `X-Forwarded-For`, así nadie puede inventar su IP.
+- **Cabeceras de seguridad** en la API y en nginx; `Cache-Control: no-store` en `/api/`;
+  HSTS si llega por HTTPS; `server_tokens off`. `API_DOCS=false` apaga `/docs` (D-53).
+- **Respaldos:** `deploy/respaldos/respaldar.sh`, `verificar-restauracion.sh` y
+  `restaurar.sh` (base e imágenes, suma SHA-256, 14 copias) (D-51).
+- **Prueba de carga:** `backend/scripts/prueba_carga.py`.
+- **ZAP:** `deploy/zap-baseline.sh <url>` deja el informe en `deploy/zap-informe/` (D-55).
+
+### Qué probar
+
+**Límite de intentos** (con el stack local, por `http://localhost`)
+
+1. Entre 5 veces con la contraseña mal. **Espera:** 401 las cinco. La sexta, aun con la
+   contraseña correcta: 429, mensaje "Demasiados intentos fallidos. Intente de nuevo en 15
+   minutos." y cabecera `Retry-After`.
+2. Haga lo mismo con un correo que no existe: mismas respuestas.
+3. Como admin, en la bitácora: `action=login_failed` (motivo `blocked` en los rechazados) y
+   `action=login_locked` con `{"scope": "account", "minutes": 15}`. Ningún registro tiene
+   la contraseña.
+4. Como admin, `POST /users/{id}/unlock` de esa cuenta: 204 y ya entra.
+5. Más de 10 intentos en un minuto desde el mismo equipo: nginx responde 429 aunque la
+   cuenta no esté bloqueada.
+
+**Restablecer contraseña**
+
+6. Con la sesión de un usuario abierta, el admin le fija una nueva (`reset-password`):
+   204; el refresh de esa sesión da 401; entra con la nueva, no con la vieja. Contraseña
+   corta: 422; la del propio admin: 409; como recepción: 403; id inexistente: 404.
+
+**IP real y cabeceras**
+
+7. `curl -i -H 'X-Forwarded-For: 6.6.6.6' -X POST http://localhost/api/v1/auth/login ...`
+   **Espera:** en la bitácora la IP es la de su equipo (o la del gateway de Docker), no
+   6.6.6.6.
+8. `curl -I http://localhost/api/v1/health`: `X-Content-Type-Options: nosniff`,
+   `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, cada una
+   una sola vez, y sin versión de nginx en `Server`.
+
+**Respaldo y restauración** (criterio del sprint)
+
+9. `deploy/respaldos/respaldar.sh`. **Espera:** en `deploy/respaldos/archivos/` un
+   `smileos-<fecha>.dump`, `imagenes-<fecha>.tar.gz` y `suma-<fecha>.sha256`.
+10. `deploy/respaldos/verificar-restauracion.sh deploy/respaldos/archivos/smileos-<fecha>.dump`.
+    **Espera:** "suma correcta", la versión de migración `0013`, todas las tablas y las
+    filas por tabla; termina en "Restauración verificada" y borra la base temporal.
+11. Cambie un byte del `.dump` y verifique de nuevo: falla por la suma.
+12. Ensayo completo en una instalación de prueba (no en la de la clínica): cree un
+    paciente, respalde, borre el paciente desde la web, corra
+    `deploy/respaldos/restaurar.sh --si <dump>`. **Espera:** el paciente vuelve, las
+    imágenes también, y la bitácora sigue sin permitir `UPDATE`/`DELETE`.
+13. Para el respaldo diario, cron sugerido:
+    `0 22 * * * cd /ruta/SMILEOS && deploy/respaldos/respaldar.sh >> /var/log/smileos-respaldo.log 2>&1`.
+
+**Carga**
+
+14. `cd backend && CARGA_PASSWORD=... uv run python scripts/prueba_carga.py --url http://localhost --email <admin> --usuarios 10 --segundos 60 --sembrar 2000`.
+    **Espera:** p95 menor a 500 ms y menos de 1 % de errores (sale con código 0).
+    `--sembrar` crea pacientes de prueba: úselo solo en una base de prueba.
+
+Resultados en esta máquina (4 núcleos, un proceso de uvicorn, Postgres 16, a través de
+nginx, 2.000 pacientes):
+
+| Usuarios | Duración | Peticiones | p50 | p95 | Máx. | Errores |
+|---|---|---|---|---|---|---|
+| 10 | 60 s | 2.277 | 8 ms | 13 ms | 69 ms | 0 |
+| 50 (pausa 0,1 s) | 30 s | 6.901 | 100 ms | 475 ms | 1.539 ms | 0 |
+
+La clínica usa un equipo; 10 personas a la vez ya es más que su uso real (D-59).
+
+**ZAP** (requiere Docker)
+
+15. `deploy/zap-baseline.sh http://localhost`. **Espera:** informe en
+    `deploy/zap-informe/informe.html` sin alertas altas. No se corrió aquí (D-55).
+
+### Pruebas automáticas
+
+`backend/tests/test_hardening.py` (15 pruebas: bloqueo y `Retry-After`, correo
+inexistente, tabla sin datos legibles, vencimiento, bloqueo por IP, desbloqueo,
+restablecer, `X-Forwarded-For`, cabeceras, HSTS, `/docs` apagado) y
+`backend/tests/test_backups.py` (respaldo, verificación, restauración en otra base con el
+trigger de la bitácora activo, dump alterado y rotación; se salta si `pg_dump` no coincide
+con la versión del servidor).
+
+### Lo que todavía no hace
+
+- No hay 2FA ni restablecimiento por correo (D-52).
+- Los respaldos quedan en el mismo equipo hasta acordar dónde copiarlos (D-51).
+- La red de la clínica sigue en HTTP (D-54) y la web no tiene CSP (D-56).
