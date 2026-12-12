@@ -138,6 +138,23 @@ def test_alta_completa_en_una_transaccion(client: TestClient, make_user: UserFac
 
 
 @requires_database
+def test_la_misma_cedula_escrita_distinto_no_crea_otro_paciente(
+    client: TestClient, make_user: UserFactory
+) -> None:
+    headers = staff(client, make_user)
+    patient = create(client, headers, cedula=" pe - 12 - 345 ")["patient"]
+    assert patient["cedula"] == "PE-12-345"
+    for written in ("PE-12-345", "pe-12-345", "Pe -12- 345"):
+        response = client.post(
+            API, json=patient_body(first_name="Otro", cedula=written), headers=headers
+        )
+        assert response.status_code == 409, written
+        assert response.json()["error"]["code"] == "cedula_already_exists"
+    found = client.get(API, params={"q": "pe-12-345"}, headers=headers).json()
+    assert [item["id"] for item in found["items"]] == [patient["id"]]
+
+
+@requires_database
 def test_los_numeros_de_expediente_son_correlativos(
     client: TestClient, make_user: UserFactory
 ) -> None:

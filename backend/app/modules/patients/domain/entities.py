@@ -11,6 +11,13 @@ from enum import StrEnum
 from uuid import UUID
 
 
+def normalize_cedula(value: str) -> str:
+    """Una cédula se escribe de muchas formas ("pe-12-345", "PE - 12 - 345"): se guarda sin
+    espacios y en mayúsculas para que la misma persona no quede registrada dos veces. Los
+    ceros a la izquierda no se tocan [POR CONFIRMAR, D-69]."""
+    return "".join(value.split()).upper()
+
+
 class Sex(StrEnum):
     FEMENINO = "femenino"
     MASCULINO = "masculino"
