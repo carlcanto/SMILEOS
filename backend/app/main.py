@@ -34,6 +34,7 @@ from app.shared.db import create_session_factory, engine_for
 from app.shared.domain import DomainError
 from app.shared.errors import register_error_handlers
 from app.shared.logging import configure_logging, request_id_var
+from app.shared.openapi import install_openapi
 from app.shared.security_headers import apply_security_headers
 from app.shared.storage import SupabaseFileStorage, build_storage
 from app.worker import run_loop
@@ -150,4 +151,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(inventory_router)
     app.include_router(reports_router)
     app.include_router(audit_router)
+    install_openapi(app)
     return app

@@ -32,3 +32,26 @@ def test_los_grupos_de_la_documentacion_estan_en_espanol(unreachable_settings: S
         for tag in op.get("tags", [])
     }
     assert grupos.isdisjoint({"auth", "users", "directory", "patients", "system"})
+
+
+def test_la_documentacion_describe_el_formato_real_de_los_errores(
+    unreachable_settings: Settings,
+) -> None:
+    schema = create_app(unreachable_settings).openapi()
+    componentes = schema["components"]["schemas"]
+    assert "HTTPValidationError" not in componentes
+    assert set(componentes["ErrorResponse"]["properties"]) == {"error"}
+    referencias = []
+    sin_401 = []
+    for path, operations in schema["paths"].items():
+        for method, operation in operations.items():
+            responses = operation["responses"]
+            if "422" in responses:
+                referencias.append(responses["422"]["content"]["application/json"]["schema"])
+            if operation.get("security") and "401" not in responses:
+                sin_401.append(f"{method.upper()} {path}")
+            assert "Successful Response" not in str(responses)
+    assert referencias
+    assert all(ref == {"$ref": "#/components/schemas/ErrorResponse"} for ref in referencias)
+    assert sin_401 == []
+    assert "HTTPValidationError" not in str(schema)
