@@ -1469,3 +1469,16 @@ límites del esquema. `type` no cambia, así que el frontend puede seguir usánd
 3. Pedir una cita con `GET /api/v1/appointments/no-es-un-id`.
 4. **Se espera:** `msg` "Se esperaba un identificador válido." y el texto `no-es-un-id` no
    aparece en la respuesta.
+
+## Periodo al revés en los movimientos de inventario
+
+### Qué cambió
+
+`GET /api/v1/inventory/movements?from=…&to=…` con la fecha final antes de la inicial
+respondía 200 con una lista vacía. Ahora responde 422 `invalid_period`, como los demás
+listados con periodo (agenda, cobros, cierres, bitácora y reportes).
+
+### Qué probar
+
+1. Pedir `GET /api/v1/inventory/movements?from=2026-12-12&to=2026-12-01`.
+2. **Se espera:** 422 `invalid_period` con "La fecha final no puede ser anterior a la inicial."

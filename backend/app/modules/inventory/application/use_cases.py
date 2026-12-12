@@ -266,6 +266,10 @@ class ListMovements:
         until: date | None = None,
         limit: int = 100,
     ) -> list[tuple[Movement, str]]:
+        if since is not None and until is not None and until < since:
+            raise DomainError(
+                "invalid_period", "La fecha final no puede ser anterior a la inicial."
+            )
         if item_id is not None and await self._d.repo.get_item(item_id) is None:
             raise item_not_found()
         return await self._d.repo.find_movements(
