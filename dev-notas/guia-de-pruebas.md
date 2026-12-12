@@ -58,6 +58,9 @@ clínica) y el despliegue en la nube quedan fuera de esta guía.
 | S8 Auditoría, reportes e inventario | Los reportes coinciden con los datos de prueba | `test_reporte_de_citas_coincide_con_los_datos` | S8 |
 | S9 Endurecimiento | Sin hallazgos altos abiertos; restauración probada | `test_backups.py` en cada CI; `docs/seguridad/owasp-top10.md` | S9 |
 
+Antes de probar a mano, `backend/scripts/recorrido.py` recorre en un minuto los pasos
+principales contra el stack local y dice cuál falla (sección "Recorrido rápido" al final).
+
 Si hay poco tiempo, un orden sugerido: el login y el bloqueo (S9, pasos 1 a 4), un
 paciente con su cita (S2 y S3), el odontograma (S4), un cobro con su comprobante (S6), los
 reportes (S8) y un respaldo con su verificación (S9, pasos 9 y 10). Después de S9 vienen
@@ -977,3 +980,31 @@ de esa cuenta y queda `refresh_reuse_detected` en la bitácora.
 
 `backend/tests/test_identity_auth.py`: cinco refrescos simultáneos con el mismo token
 dan una sola sesión, cuatro rechazos y la alarma de reuso.
+
+## Recorrido rápido antes de probar a mano
+
+**Rama:** `cc/feat-recorrido` · **Script:** `backend/scripts/recorrido.py`
+
+### Qué cambió
+
+Un script que hace contra la API local los pasos principales de esta guía y marca cada uno
+como bien o falla: usuarios, paciente y búsqueda, cita y choque de horario, disponibilidad,
+odontograma y su permiso, cobro con doble clic, comprobante PDF, anulación, reporte,
+bitácora, rotación y reuso del refresco, bloqueo y desbloqueo. Crea sus propios datos con
+nombres únicos (correos `@recorrido.local`, paciente "José Recorrido …") y anula el cobro
+que hace; no cierra la caja ni toca lo que ya exista. Solo acepta direcciones locales.
+
+### Qué probar
+
+1. Con el stack local arriba (`docker compose up -d`), desde `backend/`:
+
+   ```
+   ADMIN_PASSWORD='<contraseña del admin>' uv run python scripts/recorrido.py --email <correo del admin>
+   ```
+
+   **Espera:** "25 de 25 pasos bien" y código de salida 0. Si un paso falla, muestra la
+   respuesta de la API. Probado aquí dos veces seguidas sobre una base limpia.
+2. Va directo a la API (`http://127.0.0.1:8001`), no por nginx: el límite de nginx de 10
+   inicios de sesión por minuto cortaría el recorrido. Si se corre dos veces en menos de
+   un minuto no pasa nada, porque cada corrida usa usuarios nuevos.
+3. Los datos que deja son de prueba; en la base de la clínica no se corre.
