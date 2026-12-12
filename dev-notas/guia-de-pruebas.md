@@ -78,10 +78,18 @@ mejoras pequeñas, cada una con su sección al final:
 - Errores corregidos al revisar: comprobante con textos largos, recordatorio de un
   paciente borrado, fase del plan con cobros y cinco errores 500 encontrados con datos al
   azar.
-- El recorrido rápido (`backend/scripts/recorrido.py`).
+- El recorrido rápido (`backend/scripts/recorrido.py`), que CI también corre contra el
+  stack local completo levantado con Docker.
+- Base de datos caída o lenta: la API responde 503 sin traza, el worker avisa sin traza y
+  hay tiempos de espera de 10 s para conectarse y 30 s por consulta.
+- Peticiones demasiado grandes: 413 antes de leerlas.
+- Cambiar la contraseña cuenta los fallos para el mismo bloqueo del login.
+- La cédula se compara sin espacios y en mayúsculas, para no duplicar pacientes.
 
 Las decisiones nuevas de esta revisión son D-63 (cuánto crece la bitácora), D-64
-(citas de un paciente borrado) y D-65 (citas de un odontólogo desactivado), en
+(citas de un paciente borrado), D-65 (citas de un odontólogo desactivado), D-66 (mensaje
+de la web con la base caída), D-67 (tamaño máximo de una petición), D-68 (tiempos de
+espera con la base) y D-69 (cómo se compara una cédula), en
 `dev-notas/decisiones-abiertas.md`.
 
 ## Etiquetas de prueba
@@ -1151,7 +1159,7 @@ del `.env` se generan en cada corrida y no se guardan.
 ### Qué probar
 
 1. En GitHub, *Actions*, abrir una corrida de `cc/dev`. **Espera:** el paso `stack` en verde,
-   con "Resultado: N correctas, 0 con falla" en la verificación y "25 de 25 pasos bien" en el
+   con "Resultado: 12 correctas, 0 con falla" en la verificación y "25 de 25 pasos bien" en el
    recorrido.
 2. En tu máquina, los mismos comandos del paso (sección "Antes de probar") dan el mismo
    resultado.
