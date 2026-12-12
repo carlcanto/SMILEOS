@@ -59,6 +59,9 @@ def test_cada_lectura_de_la_ficha_queda_registrada(
         headers=admin,
     )
     assert image.status_code == 201, image.text
+    image_id = image.json()["id"]
+    assert audited.get(f"{base}/images", headers=admin).status_code == 200
+    assert audited.get(f"/api/v1/images/{image_id}", headers=admin).status_code == 200
     assert audited.get(image.json()["content_url"], headers=admin).status_code == 200
 
     rows = viewed()
@@ -69,10 +72,12 @@ def test_cada_lectura_de_la_ficha_queda_registrada(
         "consents",
         "odontogram",
         "odontogram",
+        "images",
+        "image",
         "image_content",
     ]
     assert rows[4][2]["record_id"] == version_id
-    assert rows[5][2]["record_id"] == image.json()["id"]
+    assert rows[6][2]["record_id"] == image_id and rows[7][2]["record_id"] == image_id
     # Solo nombres de partes e ids: nada del contenido de la ficha.
     assert "Ana" not in str(rows) and "pano" not in str(rows)
     assert all(row[3] for row in rows)

@@ -260,6 +260,8 @@ def test_imagen_asociada_a_una_cita(imaging: Imaging) -> None:
 def test_editar_y_borrar(imaging: Imaging) -> None:
     image = imaging.upload().json()
     url = f"/api/v1/images/{image['id']}"
+    shown = imaging.client.get(url, headers=imaging.dentist)
+    assert shown.status_code == 200 and shown.json() == image
     patched = imaging.client.patch(
         url, json={"kind": "radiografia_periapical", "teeth": [36]}, headers=imaging.dentist
     )
