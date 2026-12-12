@@ -245,7 +245,7 @@ class UpdatePlanItem(_PlanUseCase):
             raise _not_found("plan_item_not_found", "una fase en ese plan")
         unknown = set(changes) - set(PLAN_ITEM_EDITABLE)
         if unknown:  # pragma: no cover - el esquema de la API ya lo impide
-            raise DomainError("invalid_field", "Hay campos que no se pueden editar.")
+            raise DomainError("validation_error", "Hay campos que no se pueden editar.")
         changed = sorted(k for k, v in changes.items() if getattr(current, k) != v)
         if changed:
             updated = self._complete_dates(replace(current, **{k: changes[k] for k in changed}))

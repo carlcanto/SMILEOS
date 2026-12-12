@@ -75,6 +75,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "invalid_birth_date": 422,
     "invalid_consent_date": 422,
     "required_field": 422,
+    "validation_error": 422,
     "appointment_not_found": 404,
     "room_not_found": 404,
     "dentist_not_found": 404,

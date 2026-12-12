@@ -316,7 +316,7 @@ class UpdateAppointment(_AppointmentCommand):
     ) -> AppointmentView:
         unknown = set(changes) - set(EDITABLE_FIELDS)
         if unknown:  # pragma: no cover - el esquema de la API ya lo impide
-            raise DomainError("invalid_field", "Hay campos que no se pueden editar.")
+            raise DomainError("validation_error", "Hay campos que no se pueden editar.")
         current = await self._load_for_update(appointment_id)
         if not current.is_blocking:
             raise DomainError(

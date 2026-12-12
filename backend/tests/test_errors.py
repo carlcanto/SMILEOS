@@ -1,12 +1,16 @@
 import json
 import logging
+import re
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import DBAPIError
 
+import app as app_package
 from app.main import create_app
 from app.shared.config import Settings
+from app.shared.errors import STATUS_BY_CODE
 from app.shared.logging import JsonFormatter
 
 
@@ -136,3 +140,10 @@ def test_formato_json_de_los_logs() -> None:
     assert parsed["message"] == "hola mundo"
     assert parsed["level"] == "INFO"
     assert parsed["extra_dato"] == 7
+
+
+def test_cada_codigo_de_error_tiene_su_estado_http() -> None:
+    """Un código que falte en ``STATUS_BY_CODE`` sale como 400 genérico sin que nadie lo note."""
+    source = "\n".join(path.read_text() for path in Path(app_package.__file__).parent.rglob("*.py"))
+    codes = set(re.findall(r'DomainError\(\s*"([a-z_]+)"', source))
+    assert codes and codes - set(STATUS_BY_CODE) == set()
