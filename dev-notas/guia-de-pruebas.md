@@ -798,3 +798,22 @@ con la versión del servidor).
 - No hay 2FA ni restablecimiento por correo (D-52).
 - Los respaldos quedan en el mismo equipo hasta acordar dónde copiarlos (D-51).
 - La red de la clínica sigue en HTTP (D-54) y la web no tiene CSP (D-56).
+
+## Revisión de dependencias en CI
+
+**Ramas:** `cc/feat-ci-respaldos` y `cc/feat-auditoria-dependencias`
+
+### Qué cambió
+
+- CI corre en cada rama `cc/feat-*` antes de fusionarla en `cc/dev`.
+- CI instala `pg_dump` 16 y la prueba de respaldos ya no se puede saltar: la restauración
+  queda probada en cada corrida (antes se saltaba en CI por la versión de `pg_dump`).
+- Job nuevo `dependencias`: `pip-audit` del backend (bloquea si hay vulnerabilidades
+  conocidas) y `npm audit` del frontend (solo informa) (D-57).
+
+### Qué probar
+
+1. En GitHub, Actions, la última corrida de `cc/dev`: el job `backend` dice "309 passed"
+   sin "skipped", y el job `dependencias` está en verde.
+2. En el paso "Vulnerabilidades conocidas en las dependencias del frontend" se ven las 6
+   que hay hoy (1 crítica en `quasar`). No bloquea; es para Virgilio.

@@ -5,8 +5,9 @@ Revisión de endurecimiento del sprint S9. Para cada riesgo del
 en el código o la configuración, cómo se comprueba y qué queda pendiente. "Pendiente" no es
 un hallazgo oculto: es trabajo decidido para después o que depende de la clínica.
 
-Estado de los hallazgos: **sin hallazgos altos abiertos** en lo que se revisó. Los puntos
-medios y bajos están en la última sección. El análisis con OWASP ZAP (`deploy/zap-baseline.sh`)
+Estado de los hallazgos: **el backend no tiene hallazgos altos abiertos** en lo que se
+revisó. Hay uno alto en el frontend: sus dependencias tienen vulnerabilidades conocidas
+(D-57), que corrige Virgilio subiendo versiones. Los demás puntos están en la última sección. El análisis con OWASP ZAP (`deploy/zap-baseline.sh`)
 queda por correr contra una instalación con Docker [POR CONFIRMAR, D-55].
 
 ## A01 — Control de acceso roto
@@ -73,8 +74,12 @@ frontend carga sus scripts y el odontograma [POR CONFIRMAR, D-56].
 - Dependencias fijadas en `uv.lock` y `package-lock.json`; CI instala con `--frozen` / `npm ci`.
 - Imágenes base oficiales (`python:3.13-slim`, `postgres:16-alpine`, `nginx:1.27-alpine`).
 
-Pendiente: no hay revisión automática de vulnerabilidades conocidas (por ejemplo
-`pip-audit` o Dependabot) [POR CONFIRMAR, D-57].
+- Job `dependencias` en CI: `pip-audit` sobre las dependencias del backend, bloqueante
+  (al 12-dic sin hallazgos); `npm audit` del frontend, solo informativo.
+
+Pendiente: el frontend tiene 6 vulnerabilidades conocidas en sus dependencias (1 crítica en
+`quasar`, 5 altas). Se corrigen subiendo versiones; la decisión es de Virgilio
+[POR CONFIRMAR, D-57].
 
 ## A07 — Fallas de identificación y autenticación
 
@@ -120,7 +125,7 @@ Pendiente: nadie recibe un aviso cuando hay bloqueos repetidos; se ven en la bit
 | Severidad | Hallazgo | Decisión |
 | --- | --- | --- |
 | Media | Tráfico HTTP sin cifrar en la red de la clínica | D-54 |
-| Media | Sin revisión automática de dependencias vulnerables | D-57 |
+| Alta (frontend) | Dependencias del frontend con vulnerabilidades conocidas; el backend no tiene | D-57 |
 | Media | Sin 2FA | D-52 |
 | Baja | `/docs` público en la nube | D-53 |
 | Baja | Sin CSP en la web | D-56 |
