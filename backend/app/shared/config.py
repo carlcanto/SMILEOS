@@ -7,7 +7,7 @@ El mismo código corre en el perfil ``local`` (clínica) y en el perfil ``cloud`
 from functools import lru_cache
 from typing import Annotated, Literal, Self
 
-from pydantic import field_validator, model_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -69,6 +69,11 @@ class Settings(BaseSettings):
     cors_origins: Annotated[list[str], NoDecode] = []
     storage_backend: Literal["local", "supabase"] = "local"
     storage_local_path: str = "/srv/uploads"
+    # Supabase Storage (perfil nube). La clave de servicio nunca llega al navegador.
+    supabase_url: str | None = None
+    supabase_service_role_key: SecretStr | None = None
+    storage_bucket: str = "smileos-images"
+    max_upload_mb: int = 20
     log_level: str = "INFO"
     worker_poll_seconds: float = 30.0
     # Zona horaria de la clínica: define qué es "un día" en la agenda y su horario.

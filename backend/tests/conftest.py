@@ -83,10 +83,11 @@ def clean_database(migrated_database: None) -> None:
 
 
 @pytest.fixture
-def settings() -> Settings:
+def settings(tmp_path: Path) -> Settings:
     return Settings(
         database_url=TEST_DATABASE_URL or UNREACHABLE_DATABASE_URL,
         jwt_secret=TEST_JWT_SECRET,
+        storage_local_path=str(tmp_path / "uploads"),
         _env_file=None,
     )
 

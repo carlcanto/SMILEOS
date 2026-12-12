@@ -7,6 +7,7 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -16,12 +17,15 @@ from app.modules.agenda.api.router import router as agenda_router
 from app.modules.clinical.api.router import router as clinical_router
 from app.modules.identity.api.router import router as identity_router
 from app.modules.identity.composition import build_runtime
+from app.modules.imaging.api.router import router as imaging_router
 from app.modules.patients.api.router import router as patients_router
 from app.shared import health, public_config
 from app.shared.config import Settings, get_settings
 from app.shared.db import create_engine, create_session_factory
+from app.shared.domain import DomainError
 from app.shared.errors import register_error_handlers
 from app.shared.logging import configure_logging, request_id_var
+from app.shared.storage import SupabaseFileStorage, build_storage
 
 logger = logging.getLogger("app.access")
 
@@ -37,6 +41,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.engine = engine
         app.state.session_factory = create_session_factory(engine)
         app.state.identity = build_runtime(settings)
+        http_client = httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=5.0))
+        app.state.storage = build_storage(settings, http_client)
+        if isinstance(app.state.storage, SupabaseFileStorage):
+            try:
+                await app.state.storage.ensure_bucket()
+            except DomainError:
+                # La API arranca igual; las subidas responderán 503 hasta que se resuelva.
+                logger.error("storage_bucket_unavailable")
         if settings.run_migrations_on_start:
             # Alembic usa su propio ciclo de eventos: se ejecuta en un hilo aparte.
             await asyncio.to_thread(upgrade_to_head, settings.database_url)
@@ -45,6 +57,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             logger.info("bootstrap_admin_created")
         logger.info("api_started", extra={"profile": settings.app_profile})
         yield
+        await http_client.aclose()
         await engine.dispose()
 
     app = FastAPI(title="SmileOS API", version="0.1.0", lifespan=lifespan)
@@ -90,4 +103,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(patients_router)
     app.include_router(agenda_router)
     app.include_router(clinical_router)
+    app.include_router(imaging_router)
     return app
