@@ -59,8 +59,10 @@ class PdfReceiptRenderer:
         pdf.set_auto_page_break(auto=True, margin=12)
         pdf.add_page()
 
+        # Los textos que vienen de la configuración o de la ficha pueden ser largos: se parten
+        # en varias líneas alineadas a la izquierda en lugar de salirse de la hoja.
         pdf.set_font("Helvetica", "B", 14)
-        pdf.cell(0, 8, _latin1(self._clinic.name), new_x="LMARGIN", new_y="NEXT")
+        pdf.multi_cell(0, 7, _latin1(self._clinic.name), align="L", new_x="LMARGIN", new_y="NEXT")
         pdf.set_font("Helvetica", "", 9)
         for line in (
             f"RUC {self._clinic.tax_id}" if self._clinic.tax_id else None,
@@ -68,7 +70,7 @@ class PdfReceiptRenderer:
             f"Tel. {self._clinic.phone}" if self._clinic.phone else None,
         ):
             if line:
-                pdf.cell(0, 5, _latin1(line), new_x="LMARGIN", new_y="NEXT")
+                pdf.multi_cell(0, 5, _latin1(line), align="L", new_x="LMARGIN", new_y="NEXT")
         pdf.ln(4)
 
         pdf.set_font("Helvetica", "B", 12)
@@ -89,8 +91,12 @@ class PdfReceiptRenderer:
             pdf.set_font("Helvetica", "B", 10)
             pdf.cell(32, 6, _latin1(f"{label}:"))
             pdf.set_font("Helvetica", "", 10)
-            pdf.multi_cell(0, 6, _latin1(value), new_x="LMARGIN", new_y="NEXT")
+            pdf.multi_cell(0, 6, _latin1(value), align="L", new_x="LMARGIN", new_y="NEXT")
         pdf.ln(3)
+        # El total, la marca de anulado y la leyenda van juntos: si no caben, pasan a otra hoja.
+        closing = 12 + (14 if payment.voided_at is not None else 0) + 22
+        if pdf.get_y() + closing > pdf.h:
+            pdf.add_page()
         pdf.set_font("Helvetica", "B", 13)
         pdf.cell(0, 9, _latin1(f"Total pagado: {money(payment.amount)}"), border="TB")
         pdf.ln(12)
