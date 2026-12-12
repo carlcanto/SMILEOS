@@ -77,6 +77,7 @@ def migrated_database() -> None:
 def clean_database(migrated_database: None) -> None:
     run_sql(
         "TRUNCATE refresh_tokens, user_roles, audit_log, users, notification_outbox, rooms,"
+        " procedure_catalog,"
         " patients RESTART IDENTITY CASCADE"
     )
 

@@ -14,6 +14,7 @@ from app.modules.agenda.application.use_cases import (
     GetSchedule,
     ListAppointments,
     ListRooms,
+    MarkAttended,
     RescheduleAppointment,
     SetSchedule,
     UpdateAppointment,
@@ -104,3 +105,8 @@ def make_set_schedule(session: AsyncSession) -> SetSchedule:
         SqlAuditRecorder(session),
         SqlUnitOfWork(session),
     )
+
+
+def make_mark_attended(session: AsyncSession) -> MarkAttended:
+    """Para otros módulos (expediente): marcar la cita atendida sin confirmar."""
+    return MarkAttended(make_deps(session))
