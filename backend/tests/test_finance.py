@@ -341,6 +341,22 @@ def test_cobro_ligado_al_plan_y_estado_de_cuenta(caja: Caja) -> None:
 
 
 @requires_database
+def test_fase_propuesta_con_cobro_no_se_elimina(caja: Caja) -> None:
+    plan = caja.post(
+        f"/clinical/patients/{caja.patient_id}/plans",
+        {"title": "Plan", "items": [{"phase": "1", "description": "Blanqueo"}]},
+        caja.dentist,
+    ).json()
+    item_id = plan["items"][0]["id"]
+    assert caja.pay("50.00", plan_item_id=item_id).status_code == 201
+    response = caja.client.delete(
+        f"{API}/clinical/plans/{plan['id']}/items/{item_id}", headers=caja.dentist
+    )
+    assert response.status_code == 409 and error_code(response) == "plan_item_locked"
+    assert run_sql("SELECT count(*) FROM treatment_plan_items") == [(1,)]
+
+
+@requires_database
 def test_comprobante_y_anulacion(caja: Caja) -> None:
     payment = caja.pay("35.00", method="yappy", reference="YP-7781").json()
     receipt = caja.get(f"/payments/{payment['id']}/receipt", caja.dentist)

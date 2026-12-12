@@ -24,6 +24,7 @@ from app.shared.db import Base
 UNIQUE_PROCEDURE_CODE = "uq_procedure_catalog_code"
 UNIQUE_EVOLUTION_APPOINTMENT = "uq_evolutions_appointment_id"
 FK_EVOLUTION_PLAN_ITEM = "fk_evolutions_plan_item_id_treatment_plan_items"
+FK_PAYMENT_PLAN_ITEM = "fk_payments_plan_item_id_treatment_plan_items"
 
 
 class ProcedureRecord(Base):
