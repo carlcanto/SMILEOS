@@ -522,3 +522,77 @@ distintos); además `test_misma_clave_a_la_vez_cobra_una_sola_vez` y
 - No emite factura fiscal ni calcula ITBMS (D-30, D-32).
 - No hay devoluciones como movimiento propio: se anula antes del cierre.
 - No cobra en línea: la conciliación con banco o Yappy es manual.
+
+## S7 — Notificaciones
+
+**Rama:** `cc/feat-notificaciones` · **Migración:** `0011` · **ADR:** 0012
+
+### Qué cambió
+
+- El worker ya entrega los recordatorios que la agenda deja en la cola (24 h antes de la
+  cita). Cada recordatorio sale como **alerta en pantalla** para el personal y, si el
+  paciente tiene correo y hay SMTP configurado, como **correo**.
+- Si el correo falla por falta de red, el mensaje queda `failed` y se reintenta solo,
+  con espera creciente (30 s, 1, 2, 4... min, tope 30 min). Tras 20 intentos, o si el
+  servidor rechaza la dirección, queda `dead` y aparece una alerta "no se pudo enviar".
+- Tabla nueva `staff_alerts` (con RLS) y columna `result` en `notification_outbox`.
+- Variables nuevas: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`,
+  `SMTP_FROM`, `SMTP_STARTTLS`, `SMTP_SSL`, `NOTIFICATION_MAX_ATTEMPTS` y, para la nube,
+  `WORKER_IN_API=true` (la API procesa la cola porque Render Free no tiene worker).
+- Endpoints:
+
+| Método y ruta | Qué hace |
+| --- | --- |
+| `GET /api/v1/alerts?unread=true&limit=50` | Alertas en pantalla y cuántas faltan por leer (admin, odontólogo, recepción) |
+| `POST /api/v1/alerts/{id}/read` | Marca una como leída |
+| `POST /api/v1/alerts/read-all` | Marca todas como leídas |
+| `GET /api/v1/notifications?status=failed` | Cola con conteo por estado, sin contenido (admin) |
+| `POST /api/v1/notifications/{id}/retry` | Reencola un mensaje `failed` o `dead` (admin) |
+| `POST /api/v1/notifications/test-email` | Encola un correo de prueba `{"to": "..."}` (admin) |
+
+### Qué probar
+
+Preparación: `docker compose ... up -d --build` y `alembic upgrade head`. Para probar el
+correo sin una cuenta real se puede usar un servidor de pruebas como MailHog o Mailpit
+(puerto 1025, `SMTP_STARTTLS=false`), o una cuenta Gmail con contraseña de aplicación
+(`smtp.gmail.com`, 587).
+
+1. Sin SMTP configurado, como admin `POST /notifications/test-email`. **Espera:** 409
+   `email_not_configured`.
+2. Configure SMTP, reinicie `api` y `worker`, y repita con su correo. **Espera:** 202 y
+   el correo "Prueba de correo" llega en menos de un minuto. `GET /notifications`:
+   `counts` con `sent: 1`.
+3. Cree un paciente **con correo** y una cita para dentro de 2 horas (el recordatorio
+   sale de inmediato porque falta menos de 24 h). **Espera:** en el siguiente ciclo del
+   worker (`WORKER_POLL_SECONDS`, 30 s) llega el correo con el día, la hora de Panamá y el
+   odontólogo, y `GET /alerts` muestra la alerta "Recordatorio: cita de ...".
+4. **Criterio del sprint, sin internet:** apague la red del equipo (o ponga un
+   `SMTP_HOST` inexistente y reinicie el worker) y cree otra cita. **Espera:** en
+   `GET /notifications?status=failed` el mensaje con `last_error: smtp_unreachable` y
+   `attempts` subiendo; la alerta en pantalla sí aparece. Vuelva a conectar (o corrija
+   `SMTP_HOST`). **Espera:** sin hacer nada más, al vencer la espera el estado pasa a
+   `sent` y llega el correo. La alerta no se duplica.
+5. Paciente **sin correo**: solo alerta en pantalla; `result.email` =
+   `skipped_no_address`.
+6. Cancele una cita antes de que salga su recordatorio. **Espera:** el mensaje queda
+   `cancelled` y no llega nada.
+7. Ponga `NOTIFICATION_MAX_ATTEMPTS=2` con SMTP caído. **Espera:** tras dos intentos
+   `dead` y una alerta "No se pudo enviar ...". `POST /notifications/{id}/retry` lo deja
+   `pending` con 0 intentos; repetirlo sobre uno `sent` da 409.
+8. Como odontólogo o recepción: `GET /alerts` sí, `GET /notifications` 403. Como
+   soporte: ambos 403.
+9. `audit_log`: `notification_sent`, `notification_dead`, `notification_requeued` y
+   `test_email_requested`, sin direcciones ni texto del correo.
+
+### Pruebas automáticas
+
+`backend/tests/test_notifications.py`. El criterio del sprint lo cubre
+`test_correo_falla_sin_internet_y_sale_al_volver`; además
+`test_dos_workers_no_envian_el_mismo_mensaje` (tres workers a la vez, diez mensajes, diez
+correos) y `test_la_api_puede_procesar_la_cola` (`WORKER_IN_API`).
+
+### Lo que todavía no hace
+
+- No envía WhatsApp ni SMS (D-38).
+- No hay casilla de consentimiento para recordatorios (D-37).
+- Las alertas no llegan en tiempo real: el frontend las consulta cada cierto tiempo.

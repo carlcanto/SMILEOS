@@ -43,3 +43,9 @@ decide, se marca **Resuelto** con la fecha y la decisión, y el código o el ADR
 | D-34 | Quién cobra, quién anula y quién cierra caja | Carlos y la doctora | Cobran y consultan admin, odontólogo y recepción; cierran caja recepción y admin; anula solo admin y solo antes del cierre | `finance/api/router.py` |
 | D-35 | ¿Se admiten saltos en la numeración? | Carlos | Sí: la secuencia garantiza números únicos, pero un intento fallido consume un número. Si la clínica exige numeración sin saltos, cambiar a un contador con bloqueo | ADR-0011 |
 | D-36 | ¿Una caja para toda la clínica o una por usuario? | La doctora | Una sola caja: el cierre toma todos los cobros abiertos | ADR-0011 |
+| D-37 | ¿Se envía correo a todo paciente con dirección, o solo con consentimiento? | Carlos y la doctora | Se envía si la ficha tiene correo; no hay casilla de consentimiento para recordatorios | ADR-0012; `notifications/application/processor.py` |
+| D-38 | ¿Recordatorios por WhatsApp o SMS? | Carlos | No en S7: correo y alerta en pantalla. WhatsApp exige cuenta de empresa de Meta o un proveedor de pago | ADR-0012 |
+| D-39 | ¿Cuántos reintentos antes de dar un correo por perdido? | Carlos | 20 intentos, espera de 30 s que se duplica hasta 30 min (unas 8 horas en total) | `NOTIFICATION_MAX_ATTEMPTS`; ADR-0012 |
+| D-40 | ¿Quién procesa la cola en la nube? | Carlos | La propia API con `WORKER_IN_API=true` (Render Free no ofrece worker aparte) | ADR-0012; `app/main.py` |
+| D-41 | ¿Quién ve las alertas y la cola? | Carlos y la doctora | Alertas: `admin`, `odontologo` y `recepcion` (las de todos). Cola, reintento y correo de prueba: solo `admin` | `notifications/api/router.py` |
+| D-42 | Remitente y texto del correo de recordatorio | La doctora | Remitente `SMTP_FROM`; asunto "Recordatorio de su cita en {clínica}"; texto con día, hora de Panamá, odontólogo y teléfono de la clínica | `reminder_text` en `processor.py` |

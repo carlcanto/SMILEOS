@@ -19,6 +19,8 @@ from app.modules.finance.api.router import router as finance_router
 from app.modules.identity.api.router import router as identity_router
 from app.modules.identity.composition import build_runtime
 from app.modules.imaging.api.router import router as imaging_router
+from app.modules.notifications.api.router import router as notifications_router
+from app.modules.notifications.composition import make_processor
 from app.modules.patients.api.router import router as patients_router
 from app.shared import health, public_config
 from app.shared.config import Settings, get_settings
@@ -27,6 +29,7 @@ from app.shared.domain import DomainError
 from app.shared.errors import register_error_handlers
 from app.shared.logging import configure_logging, request_id_var
 from app.shared.storage import SupabaseFileStorage, build_storage
+from app.worker import run_loop
 
 logger = logging.getLogger("app.access")
 
@@ -56,8 +59,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             logger.info("migrations_applied")
         if await ensure_bootstrap_admin(settings, app.state.identity, app.state.session_factory):
             logger.info("bootstrap_admin_created")
+        worker_stop = asyncio.Event()
+        worker_task: asyncio.Task[None] | None = None
+        if settings.worker_in_api:
+            processor = make_processor(settings, app.state.session_factory)
+            worker_task = asyncio.create_task(run_loop(processor, settings, worker_stop))
+            logger.info("worker_in_api_started")
         logger.info("api_started", extra={"profile": settings.app_profile})
         yield
+        if worker_task is not None:
+            worker_stop.set()
+            await worker_task
         await http_client.aclose()
         await engine.dispose()
 
@@ -106,4 +118,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(clinical_router)
     app.include_router(imaging_router)
     app.include_router(finance_router)
+    app.include_router(notifications_router)
     return app
