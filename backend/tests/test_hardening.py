@@ -342,3 +342,36 @@ def test_la_documentacion_se_puede_apagar(unreachable_settings: Settings) -> Non
     with TestClient(create_app(configured)) as client:
         assert client.get("/docs").status_code == 404
         assert client.get("/openapi.json").status_code == 404
+
+
+# --- cambio de contraseña con una sesión ajena --------------------------------------------------
+
+
+@requires_database
+def test_probar_la_contrasena_actual_tambien_bloquea(
+    strict_client: TestClient, make_user: UserFactory
+) -> None:
+    make_user()
+    tokens = login(strict_client)
+
+    def change(current: str) -> tuple[int, dict[str, object]]:
+        response = strict_client.post(
+            "/api/v1/auth/change-password",
+            json={"current_password": current, "new_password": NEW_PASSWORD},
+            headers=bearer(tokens),
+        )
+        return response.status_code, response.json()
+
+    for _ in range(3):
+        status, body = change(WRONG)
+        assert status == 422
+        assert body["error"]["code"] == "wrong_current_password"  # type: ignore[index]
+    # Ni con la contraseña correcta se puede cambiar, ni entrar por el login.
+    status, body = change(DEFAULT_PASSWORD)
+    assert status == 429
+    assert body["error"]["code"] == "too_many_attempts"  # type: ignore[index]
+    assert attempt(strict_client, password=DEFAULT_PASSWORD)[0] == 429
+    assert len(actions("password_change_failed")) == 3
+    assert actions("password_change_failed")[0][0] == {"reason": "wrong_current_password"}
+    assert len(actions("login_locked")) == 1
+    assert not actions("password_changed")

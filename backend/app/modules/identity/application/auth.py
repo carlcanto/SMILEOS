@@ -307,6 +307,8 @@ class ChangePassword:
         audit: AuditRecorder,
         uow: UnitOfWork,
         clock: Clock,
+        throttle: LoginThrottle,
+        limits: LoginLimits,
     ) -> None:
         self._users = users
         self._refresh_tokens = refresh_tokens
@@ -314,12 +316,21 @@ class ChangePassword:
         self._audit = audit
         self._uow = uow
         self._clock = clock
+        self._throttle = throttle
+        self._limits = limits
 
     async def execute(
         self, actor: User, current_password: str, new_password: str, ctx: RequestContext
     ) -> None:
+        # Comparte el contador del login: con una sesión robada no se puede probar la
+        # contraseña actual sin límite y después cambiarla para dejar fuera a su dueño.
+        now = self._clock.now()
+        key = account_key(actor.email)
+        blocked_until = await self._throttle.blocked_until([key], now)
+        if blocked_until is not None:
+            raise _too_many_attempts(blocked_until - now)
         if not await self._hasher.verify(actor.password_hash, current_password):
-            raise DomainError("wrong_current_password", "La contraseña actual no es correcta.")
+            await self._wrong_current_password(actor, key, now, ctx)
         validate_password(new_password, email=actor.email)
         if new_password == current_password:
             raise DomainError(
@@ -340,6 +351,45 @@ class ChangePassword:
             )
         )
         await self._uow.commit()
+
+    async def _wrong_current_password(
+        self, actor: User, key: str, now: datetime, ctx: RequestContext
+    ) -> NoReturn:
+        await self._audit.record(
+            AuditEvent(
+                action="password_change_failed",
+                actor_user_id=actor.id,
+                entity_type="user",
+                entity_id=str(actor.id),
+                details={"reason": "wrong_current_password"},
+                ip=ctx.ip,
+                request_id=ctx.request_id,
+            )
+        )
+        locked_until = await self._throttle.register_failure(
+            key,
+            now=now,
+            max_failures=self._limits.max_failures,
+            window=self._limits.window,
+            lockout=self._limits.lockout,
+        )
+        if locked_until is not None:
+            await self._audit.record(
+                AuditEvent(
+                    action="login_locked",
+                    actor_user_id=actor.id,
+                    entity_type="user",
+                    entity_id=str(actor.id),
+                    details={
+                        "scope": "account",
+                        "minutes": int(self._limits.lockout.total_seconds() // 60),
+                    },
+                    ip=ctx.ip,
+                    request_id=ctx.request_id,
+                )
+            )
+        await self._uow.commit()
+        raise DomainError("wrong_current_password", "La contraseña actual no es correcta.")
 
 
 class AuthenticateAccessToken:
