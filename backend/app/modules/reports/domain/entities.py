@@ -29,7 +29,9 @@ class ReportPeriod:
 
     def __post_init__(self) -> None:
         if self.end < self.start:
-            raise DomainError("invalid_period", "La fecha final es anterior a la inicial.")
+            raise DomainError(
+                "invalid_period", "La fecha final no puede ser anterior a la inicial."
+            )
         if (self.end - self.start).days + 1 > MAX_DAYS:
             raise DomainError("invalid_period", f"El periodo no puede pasar de {MAX_DAYS} días.")
 

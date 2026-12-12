@@ -199,7 +199,9 @@ class ListPayments(_FinanceUseCase):
         include_voided: bool = True,
     ) -> list[Payment]:
         if start is not None and end is not None and end <= start:
-            raise DomainError("invalid_period", "El final del periodo debe ser posterior.")
+            raise DomainError(
+                "invalid_period", "El final del periodo debe ser posterior al inicio."
+            )
         if patient_id is not None:
             await self._d.patients.execute(patient_id)
         return await self._d.payments.find(
@@ -314,5 +316,7 @@ class ListClosures(_FinanceUseCase):
         self, *, start: datetime | None = None, end: datetime | None = None
     ) -> list[CashClosure]:
         if start is not None and end is not None and end <= start:
-            raise DomainError("invalid_period", "El final del periodo debe ser posterior.")
+            raise DomainError(
+                "invalid_period", "El final del periodo debe ser posterior al inicio."
+            )
         return await self._d.closures.find(start=start, end=end)

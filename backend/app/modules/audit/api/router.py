@@ -81,7 +81,7 @@ async def list_audit_log(
     """Registros de la bitácora, del más reciente al más antiguo. ``from`` incluye y ``to``
     excluye. Para la página siguiente se envía ``cursor`` = ``next_cursor``."""
     if since is not None and until is not None and since >= until:
-        raise DomainError("invalid_period", "El inicio del periodo debe ser anterior al fin.")
+        raise DomainError("invalid_period", "El final del periodo debe ser posterior al inicio.")
     criteria = AuditFilter(
         since=since,
         until=until,
