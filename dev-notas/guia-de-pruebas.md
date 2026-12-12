@@ -85,11 +85,13 @@ mejoras pequeñas, cada una con su sección al final:
 - Peticiones demasiado grandes: 413 antes de leerlas.
 - Cambiar la contraseña cuenta los fallos para el mismo bloqueo del login.
 - La cédula se compara sin espacios y en mayúsculas, para no duplicar pacientes.
+- Consultorios y códigos de procedimiento únicos sin distinguir mayúsculas (migración `0014`).
 
 Las decisiones nuevas de esta revisión son D-63 (cuánto crece la bitácora), D-64
 (citas de un paciente borrado), D-65 (citas de un odontólogo desactivado), D-66 (mensaje
 de la web con la base caída), D-67 (tamaño máximo de una petición), D-68 (tiempos de
-espera con la base) y D-69 (cómo se compara una cédula), en
+espera con la base), D-69 (cómo se compara una cédula) y D-70 (mayúsculas en consultorios
+y procedimientos), en
 `dev-notas/decisiones-abiertas.md`.
 
 ## Etiquetas de prueba
@@ -803,7 +805,7 @@ sobre 5 unidades, salen cinco y la existencia queda en 0).
 9. `deploy/respaldos/respaldar.sh`. **Espera:** en `deploy/respaldos/archivos/` un
    `smileos-<fecha>.dump`, `imagenes-<fecha>.tar.gz` y `suma-<fecha>.sha256`.
 10. `deploy/respaldos/verificar-restauracion.sh deploy/respaldos/archivos/smileos-<fecha>.dump`.
-    **Espera:** "suma correcta", la última versión de migración (`0014` hoy), todas las tablas y las
+    **Espera:** "suma correcta", la última migración (`0014` hoy), todas las tablas y las
     filas por tabla; termina en "Restauración verificada" y borra la base temporal.
 11. Cambie un byte del `.dump` y verifique de nuevo: falla por la suma.
 12. Ensayo completo en una instalación de prueba (no en la de la clínica): cree un
