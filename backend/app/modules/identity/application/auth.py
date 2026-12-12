@@ -3,7 +3,8 @@
 import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from uuid import uuid4
+from typing import NoReturn
+from uuid import UUID, uuid4
 
 from app.modules.audit.application.ports import AuditRecorder
 from app.modules.audit.domain.events import AuditEvent
@@ -234,29 +235,34 @@ class RefreshSession:
         if stored is None:
             raise _invalid_token()
         if stored.revoked_at is not None:
-            await self._refresh_tokens.revoke_all_for_user(stored.user_id, now)
-            await self._audit.record(
-                AuditEvent(
-                    action="refresh_reuse_detected",
-                    actor_user_id=stored.user_id,
-                    entity_type="user",
-                    entity_id=str(stored.user_id),
-                    ip=ctx.ip,
-                    request_id=ctx.request_id,
-                )
-            )
-            await self._uow.commit()
-            raise _invalid_token()
+            await self._reuse_detected(stored.user_id, now, ctx)
         if stored.expires_at <= now:
             raise _invalid_token()
         user = await self._users.get(stored.user_id)
         if user is None or not user.is_active:
             raise _invalid_token()
 
-        await self._refresh_tokens.revoke(stored.id, now)
+        if not await self._refresh_tokens.revoke(stored.id, now):
+            # Otra petición con el mismo token ganó: es una reutilización.
+            await self._reuse_detected(stored.user_id, now, ctx)
         session = await self._issuer.issue(user)
         await self._uow.commit()
         return session
+
+    async def _reuse_detected(self, user_id: UUID, now: datetime, ctx: RequestContext) -> NoReturn:
+        await self._refresh_tokens.revoke_all_for_user(user_id, now)
+        await self._audit.record(
+            AuditEvent(
+                action="refresh_reuse_detected",
+                actor_user_id=user_id,
+                entity_type="user",
+                entity_id=str(user_id),
+                ip=ctx.ip,
+                request_id=ctx.request_id,
+            )
+        )
+        await self._uow.commit()
+        raise _invalid_token()
 
 
 class Logout:

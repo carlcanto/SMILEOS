@@ -26,7 +26,10 @@ Supabase, así que la autenticación no puede depender de él. El catálogo incl
 - **Refresco**: cadena aleatoria opaca de 48 bytes, vigente 7 días (`REFRESH_TOKEN_DAYS`). En
   la base solo se guarda su SHA-256, así que una filtración de la tabla no sirve para
   iniciar sesión. Se **rota** en cada uso. Si un token ya usado vuelve a presentarse (señal
-  de posible robo) se revocan todas las sesiones del usuario y se audita el evento.
+  de posible robo) se revocan todas las sesiones del usuario y se audita el evento. La
+  revocación al rotar es atómica (`UPDATE ... WHERE revoked_at IS NULL`): si dos
+  peticiones presentan el mismo token a la vez, solo una lo revoca y la otra se trata
+  como reuso. El frontend ya agrupa los refrescos de una misma pestaña en uno solo.
 - **Contraseñas**: Argon2id con los parámetros por defecto de `argon2-cffi`; se recalculan al
   iniciar sesión si los parámetros cambian. Mínimo 10 caracteres, máximo 128, sin reglas de
   composición. Un correo inexistente tarda lo mismo que una contraseña errónea y la

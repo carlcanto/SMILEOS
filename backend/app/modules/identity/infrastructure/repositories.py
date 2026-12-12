@@ -143,12 +143,16 @@ class SqlRefreshTokenRepository:
             revoked_at=record.revoked_at,
         )
 
-    async def revoke(self, token_id: UUID, at: datetime) -> None:
-        await self._session.execute(
+    async def revoke(self, token_id: UUID, at: datetime) -> bool:
+        # La condición sobre revoked_at hace la revocación atómica: si dos peticiones
+        # llegan a la vez, la segunda espera el bloqueo de la fila y ya no la revoca.
+        revoked = await self._session.scalar(
             update(RefreshTokenRecord)
-            .where(RefreshTokenRecord.id == token_id)
+            .where(RefreshTokenRecord.id == token_id, RefreshTokenRecord.revoked_at.is_(None))
             .values(revoked_at=at)
+            .returning(RefreshTokenRecord.id)
         )
+        return revoked is not None
 
     async def revoke_all_for_user(self, user_id: UUID, at: datetime) -> None:
         await self._session.execute(

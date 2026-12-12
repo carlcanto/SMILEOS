@@ -953,3 +953,27 @@ Ahora la primera anulación gana, las demás reciben 409 `payment_already_voided
 `backend/tests/test_finance.py` (20 anulaciones a la vez; anulaciones y cierres a la vez,
 con el cierre cuadrado) y `backend/tests/test_clinical.py` (10 anulaciones a la vez de una
 receta).
+
+## Refresco de sesión atómico
+
+**Rama:** `cc/feat-refresh-atomico`
+
+### Qué cambió
+
+Antes, si el mismo token de refresco llegaba dos o más veces casi a la vez (por ejemplo,
+alguien que lo robó y lo usa al mismo tiempo que el dueño), cada petición recibía una
+sesión nueva y válida, y la detección de reuso no se enteraba. Ahora solo la primera
+rota el token; las demás cuentan como reuso: responden 401, se cierran todas las sesiones
+de esa cuenta y queda `refresh_reuse_detected` en la bitácora.
+
+### Qué probar
+
+1. Uso normal: dejar la web abierta más de 15 minutos y seguir trabajando. **Espera:** la
+   sesión se renueva sola, como antes (la web agrupa los refrescos de una pestaña).
+2. Dos pestañas con la misma sesión es un caso aparte: cada pestaña guarda su propio
+   token al iniciar sesión, así que no comparten token y no se cierran entre sí.
+
+### Pruebas automáticas
+
+`backend/tests/test_identity_auth.py`: cinco refrescos simultáneos con el mismo token
+dan una sola sesión, cuatro rechazos y la alarma de reuso.
