@@ -22,3 +22,14 @@ class RequestContext:
 
     ip: str | None = None
     request_id: str | None = None
+
+
+class RetryableConflict(Exception):
+    """Dos transacciones se bloquearon entre sí y la base abortó una (por ejemplo, dos
+    citas simultáneas en el mismo horario). Repetir el caso de uso da el resultado real:
+    la otra transacción ya terminó."""
+
+
+# Lo que la base reporta como choque entre transacciones: bloqueo mutuo y fallo de
+# serialización. Ambos se resuelven repitiendo la transacción.
+RETRYABLE_SQLSTATES = frozenset({"40P01", "40001"})

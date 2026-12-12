@@ -15,6 +15,7 @@ x-backend-env: &backend-env
   STORAGE_LOCAL_PATH: /srv/uploads
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
   WORKER_POLL_SECONDS: ${WORKER_POLL_SECONDS:-30}
+  CLINIC_TIMEZONE: ${CLINIC_TIMEZONE:-America/Panama}
 
 services:
   db:

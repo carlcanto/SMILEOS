@@ -132,3 +132,101 @@ las tablas nuevas tienen RLS.
 - La foto y los documentos adjuntos del formulario llegan con S5 (D-05).
 - El frontend aún guarda pacientes en `localStorage`; conectarlo a esta API es trabajo de
   Virgilio (los nombres de los campos están en D-03 y D-04).
+
+## S3 — Agenda
+
+**Rama:** `cc/feat-agenda` · **Migración:** `0007` · **ADR:** 0008
+
+### Qué cambió
+
+- Tablas `rooms` (consultorios), `dentist_schedules` (horario semanal), `appointments` y
+  `notification_outbox` (la cola de recordatorios), con RLS activado. La migración crea la
+  extensión `btree_gist`.
+- La base rechaza dos citas activas que se solapen para el mismo odontólogo, el mismo
+  consultorio o el mismo paciente, aunque lleguen a la vez.
+- Cada cita activa deja un recordatorio `pending` en la cola, 24 horas antes (o de inmediato
+  si falta menos). Todavía no se envía: eso es S7.
+- Nueva variable opcional `CLINIC_TIMEZONE` (por defecto `America/Panama`).
+- Endpoints bajo `/api/v1/agenda` (`admin`, `odontologo` y `recepcion`; `soporte` no entra):
+
+| Método y ruta | Qué hace |
+| --- | --- |
+| `GET /agenda/rooms` | Consultorios activos (`include_inactive=true` para todos) |
+| `POST /agenda/rooms`, `PATCH /agenda/rooms/{id}` | Crear, renombrar o desactivar (solo `admin`) |
+| `GET` y `PUT /agenda/dentists/{id}/schedule` | Horario semanal por bloques; `PUT` lo reemplaza entero (solo `admin`) |
+| `GET /agenda/availability?dentist_id=&date=&duration_minutes=` | Huecos libres del día según horario y citas |
+| `GET /agenda/appointments?from=&to=&dentist_id=&patient_id=&status=` | Citas del rango (máximo dos meses), con paciente, odontólogo y consultorio |
+| `POST /agenda/appointments` | Nueva cita (`pendiente` o `confirmada`, por defecto `confirmada`) |
+| `GET /agenda/appointments/{id}` | Una cita |
+| `PATCH /agenda/appointments/{id}` | Edita una cita activa; si cambia hora, odontólogo o consultorio, revisa el solape y rehace el recordatorio |
+| `POST /agenda/appointments/{id}/status` | `confirmada`, `atendida`, `no_asistio` o `cancelada` (con `reason`) |
+| `POST /agenda/appointments/{id}/reschedule` | La cita queda `reprogramada` y devuelve la nueva, enlazada |
+
+Estados y cambios permitidos: `pendiente → confirmada | cancelada`;
+`confirmada → atendida | no_asistio | cancelada`. `atendida` y `no_asistio` solo cuando la
+cita ya empezó. Las horas van con zona horaria y en múltiplos de 5 minutos.
+
+### Cómo probarlo
+
+Con la API corriendo, un token de `admin` y otro de `recepcion` en **Authorize** de `/docs`,
+un odontólogo creado en S1 (anote su `id`) y un paciente de S2 (anote su `id`). Use un lunes
+futuro; aquí `2026-12-14`.
+
+1. Como `admin`, `POST /api/v1/agenda/rooms` con `{"name": "Sillón 1"}`. **Espera:** 201.
+   Repetirlo da 409 `room_name_exists`.
+2. Como `admin`, `PUT /api/v1/agenda/dentists/{odontólogo}/schedule` con
+   `{"blocks": [{"weekday": 0, "start": "08:00", "end": "12:00"}]}`. **Espera:** 200.
+   Con `recepcion` da 403.
+3. `GET /api/v1/agenda/availability?dentist_id={odontólogo}&date=2026-12-14`.
+   **Espera:** ocho huecos de 30 minutos, de 08:00 a 11:30 hora de Panamá (13:00Z a 16:30Z).
+4. Como `recepcion`, `POST /api/v1/agenda/appointments`:
+
+   ```json
+   {
+     "patient_id": "<paciente>", "dentist_id": "<odontólogo>", "room_id": "<sillón>",
+     "starts_at": "2026-12-14T09:00:00-05:00", "ends_at": "2026-12-14T09:30:00-05:00",
+     "reasons": ["Limpieza dental"], "treatment_type": "Profilaxis"
+   }
+   ```
+
+   **Espera:** 201, `status: confirmada`, con nombre del paciente, del odontólogo y del
+   consultorio. Repita el paso 3: el hueco de las 09:00 ya no aparece.
+5. Revise la cola: `SELECT kind, status, available_at, payload FROM notification_outbox;`
+   **Espera:** una fila `appointment_reminder`, `pending`, para el 13 de diciembre a las
+   09:00 de Panamá, y en `payload` solo el `appointment_id`.
+6. Otra cita del mismo odontólogo a las 09:15 con otro paciente. **Espera:** 409
+   `dentist_busy`, y en la base sigue habiendo una sola cita y una sola fila en la cola.
+   A las 09:30 sí entra (los intervalos no incluyen el final).
+7. La misma hora, con otro odontólogo y el mismo sillón. **Espera:** 409 `room_busy`. Con el
+   mismo paciente y sin sillón: 409 `patient_busy`.
+8. Una cita en el pasado da 422 `appointment_in_past`; con `"reasons": ["Otro"]` sin
+   `other_reason` da 422 `required_field`; `ends_at` igual a `starts_at` da 422
+   `invalid_period`.
+9. `PATCH` la cita del paso 4 con `{"observations": "Trae radiografía"}`. **Espera:** 200 y
+   la cola sin cambios. Muévala con `starts_at`/`ends_at` al martes: el recordatorio viejo
+   pasa a `cancelled` y aparece uno nuevo `pending`.
+10. `POST .../reschedule` con nueva hora y `"reason": "Llega tarde"`. **Espera:** 201 con
+    una cita nueva cuyo `rescheduled_from_id` es la original; la original queda
+    `reprogramada`. Reprogramarla otra vez da 409 `appointment_closed`.
+11. `POST .../status` con `{"status": "cancelada"}` sin `reason`: 422. Con `reason`: 200, el
+    recordatorio pasa a `cancelled` y el horario queda libre.
+12. `POST .../status` con `{"status": "atendida"}` en una cita futura: 409
+    `appointment_not_started`.
+13. `GET /api/v1/agenda/appointments?from=2026-12-14T00:00:00-05:00&to=2026-12-21T00:00:00-05:00`
+    con y sin `status=cancelada`. **Espera:** las citas de la semana, ordenadas por hora.
+14. En `audit_log`: `room_created`, `dentist_schedule_set`, `appointment_created`,
+    `appointment_updated` (solo nombres de campos), `appointment_status_changed`
+    (`from`/`to`) y `appointment_rescheduled`. Ninguna guarda motivos ni observaciones.
+
+### Pruebas automáticas
+
+`backend/tests/test_agenda.py` (29 pruebas). La que cumple el criterio del sprint es
+`test_dos_recepcionistas_a_la_vez_solo_una_agenda`: dos transacciones simultáneas piden la
+misma hora y solo una queda. `test_la_restriccion_vale_aunque_se_escriba_directo_en_la_base`
+comprueba que la garantía es de la base, no del código.
+
+### Lo que todavía no hace
+
+- No envía los recordatorios (S7): solo los deja en la cola.
+- El frontend aún guarda las citas en `localStorage`; conectarlo es trabajo de Virgilio.
+- No impide agendar fuera del horario del odontólogo (D-13).

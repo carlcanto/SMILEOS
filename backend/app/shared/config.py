@@ -71,6 +71,8 @@ class Settings(BaseSettings):
     storage_local_path: str = "/srv/uploads"
     log_level: str = "INFO"
     worker_poll_seconds: float = 30.0
+    # Zona horaria de la clínica: define qué es "un día" en la agenda y su horario.
+    clinic_timezone: str = "America/Panama"
     # Firma de los tokens de acceso. Obligatorio y distinto en cada instalación.
     jwt_secret: str
     access_token_minutes: int = 15
