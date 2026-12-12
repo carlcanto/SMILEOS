@@ -69,7 +69,20 @@ principales contra el stack local y dice cuál falla (sección "Recorrido rápid
 Si hay poco tiempo, un orden sugerido: el login y el bloqueo (S9, pasos 1 a 4), un
 paciente con su cita (S2 y S3), el odontograma (S4), un cobro con su comprobante (S6), los
 reportes (S8) y un respaldo con su verificación (S9, pasos 9 y 10). Después de S9 vienen
-mejoras pequeñas, cada una con su sección al final.
+mejoras pequeñas, cada una con su sección al final:
+
+- Seguridad y operación: revisión de dependencias en CI, bloqueo de login en JSON desde
+  nginx, límite por IP solo con proxies de confianza, logs sin datos en errores
+  inesperados y registro opcional de lecturas de la ficha (ADR-0015).
+- Consistencia: anular cobros y documentos con bloqueo, y refresco de sesión atómico.
+- Errores corregidos al revisar: comprobante con textos largos, recordatorio de un
+  paciente borrado, fase del plan con cobros y cinco errores 500 encontrados con datos al
+  azar.
+- El recorrido rápido (`backend/scripts/recorrido.py`).
+
+Las decisiones nuevas de esta revisión son D-63 (cuánto crece la bitácora), D-64
+(citas de un paciente borrado) y D-65 (citas de un odontólogo desactivado), en
+`dev-notas/decisiones-abiertas.md`.
 
 ## Etiquetas de prueba
 
@@ -1117,3 +1130,8 @@ Ahora esa traza sale en JSON y con los valores borrados, igual que la de la apli
 `test_editar_sin_cambios_no_audita_y_los_obligatorios_no_se_vacian`,
 `test_documento_con_cita_inexistente_o_de_otro_paciente` y
 `test_la_traza_de_uvicorn_tambien_pasa_por_redact`.
+
+Después de corregirlos, la misma búsqueda se repitió con datos ya cargados (un paciente
+con cita, odontograma, cobro y cierre de caja) y con tres roles: administrador (9.260
+peticiones), odontóloga (9.155) y recepción (8.923). Ninguna dio 500 ni dejó una traza en
+el log. Lo que un rol no puede hacer respondió 401 o 403.
