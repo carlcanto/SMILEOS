@@ -22,7 +22,7 @@ from app.modules.clinical.domain.entities import (
     Procedure,
     TreatmentPlan,
 )
-from app.shared.domain import DomainError
+from app.shared.fields import required_field
 from app.shared.schemas import OptText60, OptText500, OptText2000, Reason500
 
 Code20 = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
@@ -36,7 +36,7 @@ Teeth = Annotated[list[int], Field(max_length=52)]
 def _no_nulls(values: dict[str, Any], required: tuple[str, ...]) -> dict[str, Any]:
     for name in required:
         if name in values and values[name] is None:
-            raise DomainError("required_field", f"El campo {name} no puede quedar vacío.")
+            raise required_field(name)
     return values
 
 

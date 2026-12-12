@@ -13,7 +13,7 @@ from app.modules.inventory.domain.entities import (
     Movement,
     MovementKind,
 )
-from app.shared.domain import DomainError
+from app.shared.fields import required_field
 from app.shared.schemas import OptText60, OptText120, OptText500, OptText2000
 
 Sku = Annotated[
@@ -61,7 +61,7 @@ class ItemPatch(BaseModel):
         values = self.model_dump(exclude_unset=True)
         for name in ("sku", "name", "category", "unit", "minimum", "unit_cost"):
             if name in values and values[name] is None:
-                raise DomainError("required_field", f"El campo {name} no puede quedar vacío.")
+                raise required_field(name)
         return values
 
 

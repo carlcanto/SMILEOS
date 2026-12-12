@@ -11,7 +11,7 @@ from app.modules.agenda.domain.entities import (
     Room,
     ScheduleBlock,
 )
-from app.shared.domain import DomainError
+from app.shared.fields import required_field
 from app.shared.schemas import (
     Name60,
     OptText120,
@@ -136,7 +136,7 @@ class UpdateAppointmentRequest(BaseModel):
         values = self.model_dump(exclude_unset=True)
         for name in _REQUIRED_ON_UPDATE:
             if name in values and values[name] is None:
-                raise DomainError("required_field", f"El campo {name} no puede quedar vacío.")
+                raise required_field(name)
         return values
 
 

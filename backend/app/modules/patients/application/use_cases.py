@@ -27,6 +27,7 @@ from app.modules.patients.domain.entities import (
 )
 from app.shared.clinic_time import clinic_date
 from app.shared.domain import DomainError, RequestContext
+from app.shared.fields import required_field
 from app.shared.ports import Clock, UnitOfWork
 
 PATIENT_NOT_FOUND = "No existe un paciente con ese identificador."
@@ -224,7 +225,7 @@ class UpdatePatient(_Base):
             _validate_birth_date(updated.birth_date, clinic_date(self._clock.now()))
         for name in ("cedula", "first_name", "last_name", "birth_date"):
             if getattr(updated, name) in (None, ""):
-                raise DomainError("required_field", f"El campo {name} es obligatorio.")
+                raise required_field(name)
         updated.updated_at = self._clock.now()
         await self._patients.save(updated)
         await self._audit.record(

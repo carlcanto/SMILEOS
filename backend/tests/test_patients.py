@@ -406,6 +406,9 @@ def test_editar_sin_cambios_no_audita_y_los_obligatorios_no_se_vacian(
         response = client.patch(f"{API}/{patient_id}", json={field: None}, headers=headers)
         assert response.status_code == 422, field
         assert response.json()["error"]["code"] == "required_field"
+        assert "_" not in response.json()["error"]["message"], field
+    blank = client.patch(f"{API}/{patient_id}", json={"first_name": None}, headers=headers)
+    assert blank.json()["error"]["message"] == "El campo «nombre» no puede quedar vacío."
     future = (date.today() + timedelta(days=3)).isoformat()
     response = client.patch(f"{API}/{patient_id}", json={"birth_date": future}, headers=headers)
     assert response.json()["error"]["code"] == "invalid_birth_date"
