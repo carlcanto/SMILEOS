@@ -153,6 +153,33 @@ def test_respaldo_se_verifica_y_se_restaura_completo(
             env=_pg_env(TARGET_DB),
         )
         assert patients.stdout.strip() == "Ana"
+
+        # Segunda restauración sobre la misma base, ya con datos cambiados:
+        # es el caso real (volver al respaldo de anoche). Los datos vuelven a los del respaldo.
+        changed = subprocess.run(
+            [
+                "psql",
+                "-X",
+                "-At",
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-c",
+                "UPDATE patients SET first_name = 'Cambiada'",
+            ],
+            capture_output=True,
+            text=True,
+            env=_pg_env(TARGET_DB),
+        )
+        assert changed.returncode == 0, changed.stderr
+        again = _run("restaurar.sh", "--si", str(dump), env=_pg_env(TARGET_DB))
+        assert again.returncode == 0, again.stderr
+        patients = subprocess.run(
+            ["psql", "-X", "-At", "-c", "SELECT first_name FROM patients"],
+            capture_output=True,
+            text=True,
+            env=_pg_env(TARGET_DB),
+        )
+        assert patients.stdout.strip() == "Ana"
     finally:
         _admin_sql(f"DROP DATABASE IF EXISTS {TARGET_DB} WITH (FORCE)")
 
