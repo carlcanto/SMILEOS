@@ -32,7 +32,9 @@ def get_imaging(request: Request, session: SessionDep) -> Imaging:
 ImagingDep = Annotated[Imaging, Depends(get_imaging)]
 
 
-@router.post("/patients/{patient_id}/images", status_code=201)
+@router.post(
+    "/patients/{patient_id}/images", summary="Subir una imagen de un paciente", status_code=201
+)
 async def upload_image(
     patient_id: UUID,
     user: ClinicalStaff,
@@ -68,7 +70,7 @@ async def upload_image(
     return ImageOut.build(image)
 
 
-@router.get("/patients/{patient_id}/images")
+@router.get("/patients/{patient_id}/images", summary="Listar las imágenes de un paciente")
 async def list_images(
     patient_id: UUID,
     _: ClinicalStaff,
@@ -82,7 +84,7 @@ async def list_images(
     return [ImageOut.build(i) for i in images]
 
 
-@router.get("/images/{image_id}")
+@router.get("/images/{image_id}", summary="Consultar los datos de una imagen")
 async def get_image(
     image_id: UUID, _: ClinicalStaff, imaging: ImagingDep, audit: ReadAuditDep
 ) -> ImageOut:
@@ -93,6 +95,7 @@ async def get_image(
 
 @router.get(
     "/images/{image_id}/content",
+    summary="Descargar una imagen",
     response_class=Response,
     responses={200: {"content": {"image/jpeg": {}, "application/dicom": {}}}},
 )
@@ -115,7 +118,7 @@ async def image_content(
     )
 
 
-@router.patch("/images/{image_id}")
+@router.patch("/images/{image_id}", summary="Editar los datos de una imagen")
 async def update_image(
     image_id: UUID, body: ImagePatch, user: ClinicalStaff, imaging: ImagingDep, ctx: ContextDep
 ) -> ImageOut:
@@ -123,7 +126,9 @@ async def update_image(
     return ImageOut.build(image)
 
 
-@router.post("/images/{image_id}/delete", status_code=204)
+@router.post(
+    "/images/{image_id}/delete", summary="Eliminar una imagen (borrado lógico)", status_code=204
+)
 async def delete_image(
     image_id: UUID, body: DeleteImageIn, admin: AdminUser, imaging: ImagingDep, ctx: ContextDep
 ) -> None:

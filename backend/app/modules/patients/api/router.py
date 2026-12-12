@@ -39,11 +39,11 @@ from app.shared.domain import DomainError
 from app.shared.infrastructure import SystemClock
 from app.shared.schemas import Page
 
-router = APIRouter(prefix="/api/v1/patients", tags=["patients"])
+router = APIRouter(prefix="/api/v1/patients", tags=["pacientes"])
 _clock = SystemClock()
 
 
-@router.get("")
+@router.get("", summary="Buscar pacientes")
 async def search_patients(
     user: ClinicalStaff,
     session: SessionDep,
@@ -67,7 +67,7 @@ async def search_patients(
     )
 
 
-@router.post("", status_code=201)
+@router.post("", summary="Registrar un paciente", status_code=201)
 async def register_patient(
     body: CreatePatientRequest, user: ClinicalStaff, session: SessionDep, ctx: ContextDep
 ) -> PatientDetailOut:
@@ -81,7 +81,7 @@ async def register_patient(
     return PatientDetailOut.from_detail(detail, clinic_date(_clock.now()))
 
 
-@router.get("/{patient_id}")
+@router.get("/{patient_id}", summary="Consultar un paciente")
 async def get_patient(
     patient_id: UUID, user: ClinicalStaff, session: SessionDep, audit: ReadAuditDep
 ) -> PatientDetailOut:
@@ -93,7 +93,7 @@ async def get_patient(
     return PatientDetailOut.from_detail(detail, clinic_date(_clock.now()))
 
 
-@router.patch("/{patient_id}")
+@router.patch("/{patient_id}", summary="Editar un paciente")
 async def update_patient(
     patient_id: UUID,
     body: UpdatePatientRequest,
@@ -107,7 +107,7 @@ async def update_patient(
     return PatientOut.from_patient(patient)
 
 
-@router.delete("/{patient_id}", status_code=204)
+@router.delete("/{patient_id}", summary="Archivar un paciente", status_code=204)
 async def delete_patient(
     patient_id: UUID, admin: AdminUser, session: SessionDep, ctx: ContextDep
 ) -> Response:
@@ -115,7 +115,7 @@ async def delete_patient(
     return Response(status_code=204)
 
 
-@router.post("/{patient_id}/restore")
+@router.post("/{patient_id}/restore", summary="Restaurar un paciente archivado")
 async def restore_patient(
     patient_id: UUID, admin: AdminUser, session: SessionDep, ctx: ContextDep
 ) -> PatientOut:
@@ -123,7 +123,7 @@ async def restore_patient(
     return PatientOut.from_patient(patient)
 
 
-@router.get("/{patient_id}/history")
+@router.get("/{patient_id}/history", summary="Consultar la historia médica")
 async def get_history(
     patient_id: UUID, _: ClinicalStaff, session: SessionDep, audit: ReadAuditDep
 ) -> HistoryOut | None:
@@ -132,7 +132,7 @@ async def get_history(
     return HistoryOut.from_history(detail.history) if detail.history else None
 
 
-@router.put("/{patient_id}/history")
+@router.put("/{patient_id}/history", summary="Guardar la historia médica")
 async def update_history(
     patient_id: UUID, body: HistoryIn, user: ClinicalStaff, session: SessionDep, ctx: ContextDep
 ) -> HistoryOut:
@@ -142,7 +142,7 @@ async def update_history(
     return HistoryOut.from_history(history)
 
 
-@router.get("/{patient_id}/consents")
+@router.get("/{patient_id}/consents", summary="Consultar los consentimientos")
 async def list_consents(
     patient_id: UUID, _: ClinicalStaff, session: SessionDep, audit: ReadAuditDep
 ) -> ConsentsOut:
@@ -151,7 +151,7 @@ async def list_consents(
     return ConsentsOut.from_consents(detail.consents)
 
 
-@router.post("/{patient_id}/consents", status_code=201)
+@router.post("/{patient_id}/consents", summary="Registrar un consentimiento", status_code=201)
 async def record_consents(
     patient_id: UUID,
     body: RecordConsentsRequest,

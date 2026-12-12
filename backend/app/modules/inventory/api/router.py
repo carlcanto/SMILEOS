@@ -53,7 +53,7 @@ def get_inventory(request: Request, session: SessionDep) -> Context:
 InventoryDep = Annotated[Context, Depends(get_inventory)]
 
 
-@router.get("/items")
+@router.get("/items", summary="Listar artículos de inventario")
 async def list_items(
     _: ClinicalStaff,
     inv: InventoryDep,
@@ -70,19 +70,19 @@ async def list_items(
     return [ItemOut.build(i, inv.today) for i in items]
 
 
-@router.post("/items", status_code=201)
+@router.post("/items", summary="Crear un artículo de inventario", status_code=201)
 async def create_item(user: FrontDesk, body: ItemIn, inv: InventoryDep, ctx: ContextDep) -> ItemOut:
     """Da de alta un producto. ``initial_quantity`` queda como movimiento inicial."""
     item = await inv.inventory.create().execute(user.id, body.to_input(), ctx)
     return ItemOut.build(item, inv.today)
 
 
-@router.get("/items/{item_id}")
+@router.get("/items/{item_id}", summary="Consultar un artículo de inventario")
 async def get_item(item_id: UUID, _: ClinicalStaff, inv: InventoryDep) -> ItemOut:
     return ItemOut.build(await inv.inventory.get().execute(item_id), inv.today)
 
 
-@router.patch("/items/{item_id}")
+@router.patch("/items/{item_id}", summary="Editar un artículo de inventario")
 async def update_item(
     item_id: UUID, user: FrontDesk, body: ItemPatch, inv: InventoryDep, ctx: ContextDep
 ) -> ItemOut:
@@ -91,7 +91,7 @@ async def update_item(
     return ItemOut.build(item, inv.today)
 
 
-@router.post("/items/{item_id}/archive")
+@router.post("/items/{item_id}/archive", summary="Archivar un artículo de inventario")
 async def archive_item(
     item_id: UUID, user: AdminUser, inv: InventoryDep, ctx: ContextDep
 ) -> ItemOut:
@@ -100,7 +100,11 @@ async def archive_item(
     return ItemOut.build(item, inv.today)
 
 
-@router.post("/items/{item_id}/movements", status_code=201)
+@router.post(
+    "/items/{item_id}/movements",
+    summary="Registrar una entrada o salida de inventario",
+    status_code=201,
+)
 async def record_movement(
     item_id: UUID, user: ClinicalStaff, body: MovementIn, inv: InventoryDep, ctx: ContextDep
 ) -> MovementResultOut:
@@ -111,7 +115,7 @@ async def record_movement(
     )
 
 
-@router.get("/movements")
+@router.get("/movements", summary="Listar movimientos de inventario")
 async def list_movements(
     _: ClinicalStaff,
     inv: InventoryDep,
@@ -127,7 +131,7 @@ async def list_movements(
     return [MovementOut.build(m, name) for m, name in rows]
 
 
-@router.get("/summary")
+@router.get("/summary", summary="Consultar el resumen de inventario")
 async def summary(_: ClinicalStaff, inv: InventoryDep) -> SummaryOut:
     """Indicadores: productos activos, con existencia baja o agotados, vencidos, por
     vencer y valor del inventario (existencia × costo unitario)."""

@@ -71,7 +71,7 @@ router = APIRouter(prefix="/api/v1/clinical", tags=["expediente"])
 # ---------------------------------------------------------------- catálogo
 
 
-@router.get("/procedures")
+@router.get("/procedures", summary="Listar el catálogo de procedimientos")
 async def list_procedures(
     _: ClinicalStaff, session: SessionDep, include_inactive: bool = False
 ) -> list[ProcedureOut]:
@@ -79,7 +79,7 @@ async def list_procedures(
     return [ProcedureOut.build(p) for p in items]
 
 
-@router.post("/procedures", status_code=201)
+@router.post("/procedures", summary="Agregar un procedimiento al catálogo", status_code=201)
 async def create_procedure(
     body: ProcedureIn, admin: AdminUser, session: SessionDep, ctx: ContextDep
 ) -> ProcedureOut:
@@ -87,7 +87,7 @@ async def create_procedure(
     return ProcedureOut.build(procedure)
 
 
-@router.patch("/procedures/{procedure_id}")
+@router.patch("/procedures/{procedure_id}", summary="Editar un procedimiento del catálogo")
 async def update_procedure(
     procedure_id: UUID,
     body: ProcedurePatch,
@@ -104,7 +104,9 @@ async def update_procedure(
 # ---------------------------------------------------------------- planes
 
 
-@router.get("/patients/{patient_id}/plans")
+@router.get(
+    "/patients/{patient_id}/plans", summary="Listar los planes de tratamiento de un paciente"
+)
 async def list_plans(
     patient_id: UUID, _: ClinicalStaff, session: SessionDep, audit: ReadAuditDep
 ) -> list[PlanOut]:
@@ -113,7 +115,9 @@ async def list_plans(
     return [PlanOut.build(p) for p in plans]
 
 
-@router.post("/patients/{patient_id}/plans", status_code=201)
+@router.post(
+    "/patients/{patient_id}/plans", summary="Crear un plan de tratamiento", status_code=201
+)
 async def create_plan(
     patient_id: UUID, body: PlanIn, user: DentistOrAdmin, session: SessionDep, ctx: ContextDep
 ) -> PlanOut:
@@ -121,7 +125,7 @@ async def create_plan(
     return PlanOut.build(plan)
 
 
-@router.get("/plans/{plan_id}")
+@router.get("/plans/{plan_id}", summary="Consultar un plan de tratamiento")
 async def get_plan(
     plan_id: UUID, _: ClinicalStaff, session: SessionDep, audit: ReadAuditDep
 ) -> PlanOut:
@@ -130,7 +134,7 @@ async def get_plan(
     return PlanOut.build(plan)
 
 
-@router.patch("/plans/{plan_id}")
+@router.patch("/plans/{plan_id}", summary="Editar un plan de tratamiento")
 async def update_plan(
     plan_id: UUID, body: PlanPatch, user: DentistOrAdmin, session: SessionDep, ctx: ContextDep
 ) -> PlanOut:
@@ -138,7 +142,7 @@ async def update_plan(
     return PlanOut.build(plan)
 
 
-@router.post("/plans/{plan_id}/items", status_code=201)
+@router.post("/plans/{plan_id}/items", summary="Agregar un procedimiento al plan", status_code=201)
 async def add_plan_item(
     plan_id: UUID, body: PlanItemIn, user: DentistOrAdmin, session: SessionDep, ctx: ContextDep
 ) -> PlanOut:
@@ -146,7 +150,7 @@ async def add_plan_item(
     return PlanOut.build(plan)
 
 
-@router.patch("/plans/{plan_id}/items/{item_id}")
+@router.patch("/plans/{plan_id}/items/{item_id}", summary="Editar un procedimiento del plan")
 async def update_plan_item(
     plan_id: UUID,
     item_id: UUID,
@@ -161,7 +165,7 @@ async def update_plan_item(
     return PlanOut.build(plan)
 
 
-@router.delete("/plans/{plan_id}/items/{item_id}")
+@router.delete("/plans/{plan_id}/items/{item_id}", summary="Quitar un procedimiento del plan")
 async def delete_plan_item(
     plan_id: UUID, item_id: UUID, user: DentistOrAdmin, session: SessionDep, ctx: ContextDep
 ) -> PlanOut:
@@ -173,7 +177,7 @@ async def delete_plan_item(
 # ---------------------------------------------------------------- evoluciones
 
 
-@router.get("/patients/{patient_id}/evolutions")
+@router.get("/patients/{patient_id}/evolutions", summary="Listar las evoluciones de un paciente")
 async def list_evolutions(
     patient_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
 ) -> list[EvolutionOut]:
@@ -182,7 +186,9 @@ async def list_evolutions(
     return [EvolutionOut.build(e) for e in items]
 
 
-@router.post("/patients/{patient_id}/evolutions", status_code=201)
+@router.post(
+    "/patients/{patient_id}/evolutions", summary="Registrar una evolución", status_code=201
+)
 async def record_evolution(
     patient_id: UUID,
     body: EvolutionIn,
@@ -206,7 +212,7 @@ async def record_evolution(
     return EvolutionOut.build(evolution)
 
 
-@router.get("/evolutions/{evolution_id}")
+@router.get("/evolutions/{evolution_id}", summary="Consultar una evolución")
 async def get_evolution(
     evolution_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
 ) -> EvolutionOut:
@@ -215,7 +221,11 @@ async def get_evolution(
     return EvolutionOut.build(evolution)
 
 
-@router.post("/evolutions/{evolution_id}/addenda", status_code=201)
+@router.post(
+    "/evolutions/{evolution_id}/addenda",
+    summary="Agregar una adenda a una evolución",
+    status_code=201,
+)
 async def add_addendum(
     evolution_id: UUID,
     body: AddendumIn,
@@ -230,7 +240,9 @@ async def add_addendum(
 # ---------------------------------------------------------------- documentos
 
 
-@router.get("/patients/{patient_id}/documents")
+@router.get(
+    "/patients/{patient_id}/documents", summary="Listar los documentos clínicos de un paciente"
+)
 async def list_documents(
     patient_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
 ) -> list[DocumentOut]:
@@ -239,7 +251,9 @@ async def list_documents(
     return [DocumentOut.build(d) for d in items]
 
 
-@router.post("/patients/{patient_id}/documents", status_code=201)
+@router.post(
+    "/patients/{patient_id}/documents", summary="Registrar un documento clínico", status_code=201
+)
 async def issue_document(
     patient_id: UUID,
     body: DocumentIn,
@@ -259,7 +273,7 @@ async def issue_document(
     return DocumentOut.build(document)
 
 
-@router.get("/documents/{document_id}")
+@router.get("/documents/{document_id}", summary="Consultar un documento clínico")
 async def get_document(
     document_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
 ) -> DocumentOut:
@@ -268,7 +282,7 @@ async def get_document(
     return DocumentOut.build(document)
 
 
-@router.post("/documents/{document_id}/void")
+@router.post("/documents/{document_id}/void", summary="Anular un documento clínico")
 async def void_document(
     document_id: UUID, body: VoidIn, user: DentistOrAdmin, session: SessionDep, ctx: ContextDep
 ) -> DocumentOut:
@@ -279,7 +293,7 @@ async def void_document(
 # ---------------------------------------------------------------- odontograma
 
 
-@router.get("/patients/{patient_id}/odontogram")
+@router.get("/patients/{patient_id}/odontogram", summary="Consultar el odontograma vigente")
 async def latest_odontogram(
     patient_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
 ) -> OdontogramOut | None:
@@ -289,7 +303,11 @@ async def latest_odontogram(
     return OdontogramOut.build(version) if version else None
 
 
-@router.put("/patients/{patient_id}/odontogram", status_code=201)
+@router.put(
+    "/patients/{patient_id}/odontogram",
+    summary="Guardar una versión del odontograma",
+    status_code=201,
+)
 async def record_odontogram(
     patient_id: UUID,
     body: OdontogramIn,
@@ -309,7 +327,9 @@ async def record_odontogram(
     return OdontogramOut.build(version)
 
 
-@router.get("/patients/{patient_id}/odontogram/history")
+@router.get(
+    "/patients/{patient_id}/odontogram/history", summary="Listar las versiones del odontograma"
+)
 async def odontogram_history(
     patient_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
 ) -> list[ChartVersionOut]:
@@ -318,7 +338,7 @@ async def odontogram_history(
     return [ChartVersionOut.model_validate(v, from_attributes=True) for v in items]
 
 
-@router.get("/odontogram/versions/{version_id}")
+@router.get("/odontogram/versions/{version_id}", summary="Consultar una versión del odontograma")
 async def odontogram_version(
     version_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
 ) -> OdontogramOut:
@@ -330,7 +350,7 @@ async def odontogram_version(
 # ---------------------------------------------------------------- periodontograma
 
 
-@router.get("/patients/{patient_id}/periodontogram")
+@router.get("/patients/{patient_id}/periodontogram", summary="Consultar el periodontograma vigente")
 async def latest_periodontogram(
     patient_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
 ) -> PeriodontogramOut | None:
@@ -339,7 +359,11 @@ async def latest_periodontogram(
     return PeriodontogramOut.build(version) if version else None
 
 
-@router.put("/patients/{patient_id}/periodontogram", status_code=201)
+@router.put(
+    "/patients/{patient_id}/periodontogram",
+    summary="Guardar una versión del periodontograma",
+    status_code=201,
+)
 async def record_periodontogram(
     patient_id: UUID,
     body: PeriodontogramIn,
@@ -358,7 +382,10 @@ async def record_periodontogram(
     return PeriodontogramOut.build(version)
 
 
-@router.get("/patients/{patient_id}/periodontogram/history")
+@router.get(
+    "/patients/{patient_id}/periodontogram/history",
+    summary="Listar las versiones del periodontograma",
+)
 async def periodontogram_history(
     patient_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
 ) -> list[ChartVersionOut]:
@@ -367,7 +394,9 @@ async def periodontogram_history(
     return [ChartVersionOut.model_validate(v, from_attributes=True) for v in items]
 
 
-@router.get("/periodontogram/versions/{version_id}")
+@router.get(
+    "/periodontogram/versions/{version_id}", summary="Consultar una versión del periodontograma"
+)
 async def periodontogram_version(
     version_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
 ) -> PeriodontogramOut:
