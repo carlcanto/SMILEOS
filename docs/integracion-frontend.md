@@ -101,6 +101,8 @@ Operaciones que todavía no tienen pantalla: pagos y recibos (`/payments`, con e
 notificaciones (`/notifications`), bitácora de auditoría (`/audit-log`) y administración de
 consultorios, horarios y procedimientos. `ClinicalDocsPage.vue` y `PeriodontogramPage.vue` existen
 pero no están en `routes.js`.
+Para la bitácora, las acciones, sus `entity_type` y sus `details` están en
+[bitacora-acciones.md](bitacora-acciones.md).
 
 ### Respuestas de error comunes
 

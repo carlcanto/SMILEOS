@@ -1686,3 +1686,18 @@ procedimientos, como ya pasaba.
 ### Qué probar
 
 Nada a mano: lo cubre la prueba.
+
+## Catálogo de acciones de la bitácora
+
+### Qué cambió
+
+Nuevo `docs/bitacora-acciones.md`: las 55 acciones que la API guarda en la bitácora, cuándo
+ocurre cada una, su `entity_type` y qué `details` lleva. Sirve para los nombres de la pantalla
+de bitácora y para la tesis. `docs/integracion-frontend.md` enlaza al catálogo. La prueba
+`tests/test_audit_catalog.py` falla si el código registra algo que el catálogo no nombra.
+
+### Qué probar
+
+1. Hacer un cobro y anularlo; luego `GET /api/v1/audit-log?entity_type=payment` como
+   administrador.
+2. **Se espera:** `payment_registered` y `payment_voided`, con los `details` que dice el catálogo.
