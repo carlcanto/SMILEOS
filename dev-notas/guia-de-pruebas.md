@@ -1347,3 +1347,16 @@ antes de quitar el rol.
 La misma prueba genera `docs/seguridad/matriz-de-permisos.md`: una tabla con cada operación
 y si `admin`, odontólogo, recepción y `soporte` pueden usarla. Si alguien cambia un permiso
 sin actualizar la tabla, CI falla. Sirve para revisar la matriz de roles de la tesis.
+
+## Mensajes en español para rutas inexistentes
+
+### Qué cambió
+
+Una dirección que no existe respondía `{"error": {"code": "http_404", "message": "Not
+Found"}}`, y un método equivocado "Method Not Allowed". Ahora el mensaje está en español,
+como el resto; el código sigue siendo `http_404` o `http_405`.
+
+### Qué probar
+
+1. `curl -s http://127.0.0.1:8000/api/v1/no-existe`.
+2. Esperado: código `http_404` y el mensaje "La dirección pedida no existe."
