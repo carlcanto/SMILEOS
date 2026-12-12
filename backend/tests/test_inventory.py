@@ -187,6 +187,12 @@ def test_alta_y_movimientos_calculan_las_existencias(bodega: Bodega) -> None:
     )
     missing = bodega.client.get(f"{API}/movements?item_id={uuid4()}", headers=bodega.reception)
     assert missing.status_code == 404
+    yesterday = (datetime.now(PANAMA).date() - timedelta(days=1)).isoformat()
+    reversed_period = bodega.client.get(
+        f"{API}/movements?from={today}&to={yesterday}", headers=bodega.reception
+    )
+    assert reversed_period.status_code == 422
+    assert error_code(reversed_period) == "invalid_period"
 
     audit = run_sql(
         "SELECT action, details FROM audit_log WHERE entity_type = 'inventory_item' "
