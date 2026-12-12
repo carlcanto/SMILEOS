@@ -10,6 +10,11 @@ revisó. Hay uno alto en el frontend: sus dependencias tienen vulnerabilidades c
 (D-57), que corrige Virgilio subiendo versiones. Los demás puntos están en la última sección. El análisis con OWASP ZAP (`deploy/zap-baseline.sh`)
 queda por correr contra una instalación con Docker [POR CONFIRMAR, D-55].
 
+El análisis estático del código del backend con `bandit` corre en cada CI (job `dependencias`)
+y lo detiene ante un hallazgo de severidad media o alta. Al 12-dic no hay ninguno; los 20 de
+severidad baja se revisaron a mano: son `assert` de invariantes internas (no protegen nada) y
+constantes como `ACCESS_TOKEN_TYPE = "access"` que la herramienta toma por contraseñas.
+
 ## A01 — Control de acceso roto
 
 | Protección | Dónde | Prueba |

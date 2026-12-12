@@ -73,6 +73,11 @@ jobs:
         run: |
           uv export --frozen --no-dev --no-hashes --format requirements-txt > "$RUNNER_TEMP/requisitos.txt"
           uvx pip-audit --requirement "$RUNNER_TEMP/requisitos.txt" --disable-pip --no-deps
+      # Solo los hallazgos de severidad media o alta detienen el CI; los bajos son los assert
+      # internos y nombres como ACCESS_TOKEN_TYPE, revisados a mano.
+      - name: Análisis estático de seguridad del backend
+        working-directory: backend
+        run: uvx bandit==1.9.4 --recursive app scripts --quiet --severity-level medium
       - uses: actions/setup-node@v4
         with:
           node-version: 22

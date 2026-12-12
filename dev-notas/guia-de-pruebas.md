@@ -1394,3 +1394,18 @@ una operación sin resumen en español.
 2. **Se espera:** cada operación muestra un resumen en español y los grupos están en español.
 3. Usar "Try it out" en `POST /api/v1/auth/login` con un usuario real. **Se espera:** responde
    igual que antes (200 con los tokens).
+
+## Análisis estático de seguridad en CI
+
+### Qué cambió
+
+El job `dependencias` de CI corre además `bandit` (versión fija 1.9.4) sobre `backend/app` y
+`backend/scripts`. Falla con un hallazgo de severidad media o alta; hoy no hay ninguno. Los 20
+hallazgos bajos se revisaron y están explicados en `docs/seguridad/owasp-top10.md`.
+
+### Qué probar
+
+1. Desde `backend/`: `uvx bandit==1.9.4 --recursive app scripts --quiet --severity-level medium`.
+2. **Se espera:** no imprime hallazgos y termina con código 0.
+3. En GitHub Actions, el job `dependencias` de `cc/dev` muestra el paso "Análisis estático de
+   seguridad del backend" en verde.
