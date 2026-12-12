@@ -20,6 +20,7 @@ from app.modules.patients.domain.entities import (
     PatientType,
     Sex,
 )
+from app.shared.domain import DomainError
 
 
 def _blank_to_none(value: Any) -> Any:
@@ -159,6 +160,16 @@ class CreatePatientRequest(PatientFields):
         return self.model_dump(exclude={"history", "consents"})
 
 
+_REQUIRED_ON_UPDATE = (
+    "cedula",
+    "first_name",
+    "last_name",
+    "birth_date",
+    "status",
+    "patient_type",
+)
+
+
 class UpdatePatientRequest(PatientFields):
     cedula: Cedula | None = None
     first_name: Required | None = None
@@ -168,7 +179,11 @@ class UpdatePatientRequest(PatientFields):
     patient_type: PatientType | None = None
 
     def changes(self) -> dict[str, Any]:
-        return self.model_dump(exclude_unset=True)
+        values = self.model_dump(exclude_unset=True)
+        for name in _REQUIRED_ON_UPDATE:
+            if name in values and values[name] is None:
+                raise DomainError("required_field", f"El campo {name} no puede quedar vacío.")
+        return values
 
 
 class RecordConsentsRequest(BaseModel):

@@ -291,13 +291,30 @@ def test_editar_sin_cambios_no_audita_y_los_obligatorios_no_se_vacian(
         ).status_code
         == 200
     )
-    response = client.patch(f"{API}/{patient_id}", json={"first_name": None}, headers=headers)
-    assert response.status_code == 422
-    assert response.json()["error"]["code"] == "required_field"
+    for field in ("first_name", "status", "patient_type", "birth_date"):
+        response = client.patch(f"{API}/{patient_id}", json={field: None}, headers=headers)
+        assert response.status_code == 422, field
+        assert response.json()["error"]["code"] == "required_field"
     future = (date.today() + timedelta(days=3)).isoformat()
     response = client.patch(f"{API}/{patient_id}", json={"birth_date": future}, headers=headers)
     assert response.json()["error"]["code"] == "invalid_birth_date"
     assert run_sql("SELECT count(*) FROM audit_log WHERE action = 'patient_updated'") == [(0,)]
+
+
+@requires_database
+def test_texto_con_caracter_nulo_y_pagina_enorme_son_422(
+    client: TestClient, make_user: UserFactory
+) -> None:
+    headers = staff(client, make_user)
+    patient_id = create(client, headers)["patient"]["id"]
+    response = client.patch(f"{API}/{patient_id}", json={"occupation": "a\u0000b"}, headers=headers)
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_characters"
+    assert "a\u0000b" not in response.text
+    search = client.get(API, params={"q": "a\u0000b"}, headers=headers)
+    assert search.status_code == 422
+    huge = client.get(API, params={"page": 2**63}, headers=headers)
+    assert huge.status_code == 422 and huge.json()["error"]["code"] == "validation_error"
 
 
 @requires_database

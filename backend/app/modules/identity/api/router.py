@@ -96,7 +96,7 @@ async def change_password(
 async def list_users(
     _: AdminUser,
     session: SessionDep,
-    page: Annotated[int, Query(ge=1)] = 1,
+    page: Annotated[int, Query(ge=1, le=100_000)] = 1,
     per_page: Annotated[int, Query(ge=1, le=100)] = 20,
     active: bool | None = None,
 ) -> Page[UserOut]:

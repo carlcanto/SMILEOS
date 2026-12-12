@@ -4,11 +4,12 @@ import asyncio
 import json
 import logging
 
+import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from app.shared.db import create_engine
-from app.shared.logging import JsonFormatter, redact
+from app.shared.logging import JsonFormatter, configure_logging, redact
 from tests.conftest import TEST_DATABASE_URL, requires_database
 
 SECRET_EMAIL = "ana.secreta@example.com"
@@ -90,3 +91,37 @@ def test_el_engine_oculta_los_parametros() -> None:
     engine = create_engine("postgresql+asyncpg://u:p@localhost/db")
     assert engine.sync_engine.hide_parameters is True
     asyncio.run(engine.dispose())
+
+
+def test_la_traza_de_uvicorn_tambien_pasa_por_redact(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Uvicorn registra por su cuenta los 500 ("Exception in ASGI application"); con sus
+    handlers de texto plano esa traza salía con los valores que copia Postgres."""
+    import logging.config
+
+    from uvicorn.config import LOGGING_CONFIG
+
+    root = logging.getLogger()
+    saved_root = (root.handlers[:], root.level)
+    names = ("uvicorn", "uvicorn.error", "uvicorn.access")
+    saved = {n: (logging.getLogger(n).handlers[:], logging.getLogger(n).propagate) for n in names}
+    saved_disabled = logging.getLogger("uvicorn.access").disabled
+    try:
+        logging.config.dictConfig(LOGGING_CONFIG)
+        configure_logging("INFO")
+        try:
+            raise ValueError(f'Key (email)=({SECRET_EMAIL}) already exists. "{SECRET_NAME}"')
+        except ValueError:
+            logging.getLogger("uvicorn.error").exception("Exception in ASGI application")
+        err = capsys.readouterr().err
+    finally:
+        root.handlers, _ = saved_root
+        root.setLevel(saved_root[1])
+        for name, (handlers, propagate) in saved.items():
+            logging.getLogger(name).handlers = handlers
+            logging.getLogger(name).propagate = propagate
+        logging.getLogger("uvicorn.access").disabled = saved_disabled
+    assert "Exception in ASGI application" in err
+    assert SECRET_EMAIL not in err and SECRET_NAME not in err
+    assert "Key (email)=(…)" in err

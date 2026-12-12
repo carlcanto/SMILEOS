@@ -30,6 +30,7 @@ from app.modules.clinical.application.use_cases import (
     VoidDocument,
 )
 from app.modules.clinical.infrastructure.repositories import (
+    SqlAppointmentOwner,
     SqlChartRepository,
     SqlDocumentRepository,
     SqlEvolutionRepository,
@@ -52,6 +53,7 @@ def make_deps(session: AsyncSession, clock: Clock | None = None) -> ClinicalDeps
         charts=SqlChartRepository(session),
         patients=make_ensure_patient(session),
         attendance=make_mark_attended(session),
+        appointments=SqlAppointmentOwner(session),
         audit=SqlAuditRecorder(session),
         uow=SqlUnitOfWork(session),
         clock=clock or _CLOCK,

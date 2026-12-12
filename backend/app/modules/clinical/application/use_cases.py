@@ -12,6 +12,7 @@ from app.modules.audit.application.ports import AuditRecorder
 from app.modules.audit.domain.events import AuditEvent
 from app.modules.clinical.application.ports import (
     AppointmentAttendance,
+    AppointmentOwner,
     ChartRepository,
     DocumentRepository,
     EvolutionRepository,
@@ -46,6 +47,7 @@ class ClinicalDeps:
     charts: ChartRepository
     patients: PatientChecker
     attendance: AppointmentAttendance
+    appointments: AppointmentOwner
     audit: AuditRecorder
     uow: UnitOfWork
     clock: Clock
@@ -429,6 +431,16 @@ class IssueDocument(_ClinicalUseCase):
         ctx: RequestContext,
     ) -> ClinicalDocument:
         await self._d.patients.execute(patient_id)
+        if appointment_id is not None:
+            owner = await self._d.appointments.patient_of(appointment_id)
+            if owner is None:
+                raise DomainError(
+                    "appointment_not_found", "No existe una cita con ese identificador."
+                )
+            if owner != patient_id:
+                raise DomainError(
+                    "appointment_patient_mismatch", "La cita no corresponde a ese paciente."
+                )
         document = ClinicalDocument(
             patient_id=patient_id,
             document_type=document_type,

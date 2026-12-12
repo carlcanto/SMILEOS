@@ -6,6 +6,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.agenda.infrastructure.orm import AppointmentRecord
 from app.modules.clinical.domain.entities import (
     Addendum,
     ChartKind,
@@ -358,3 +359,16 @@ class SqlChartRepository:
     async def get(self, version_id: UUID) -> ChartVersion | None:
         record = await self._session.get(ChartRecord, version_id)
         return _to_chart(record) if record else None
+
+
+class SqlAppointmentOwner:
+    """Lectura mínima de la agenda: de quién es una cita."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def patient_of(self, appointment_id: UUID) -> UUID | None:
+        patient_id: UUID | None = await self._session.scalar(
+            select(AppointmentRecord.patient_id).where(AppointmentRecord.id == appointment_id)
+        )
+        return patient_id
