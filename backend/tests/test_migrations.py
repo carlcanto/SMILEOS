@@ -12,6 +12,7 @@ from app.modules.clinical.infrastructure import orm as _clinical_orm  # noqa: F4
 from app.modules.finance.infrastructure import orm as _finance_orm  # noqa: F401
 from app.modules.identity.infrastructure import orm as _identity_orm  # noqa: F401
 from app.modules.imaging.infrastructure import orm as _imaging_orm  # noqa: F401
+from app.modules.inventory.infrastructure import orm as _inventory_orm  # noqa: F401
 from app.modules.notifications.infrastructure import orm as _notifications_orm  # noqa: F401
 from app.modules.patients.infrastructure import orm as _patients_orm  # noqa: F401
 from app.shared.db import Base, create_engine

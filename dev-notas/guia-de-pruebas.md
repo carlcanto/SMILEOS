@@ -596,3 +596,98 @@ correos) y `test_la_api_puede_procesar_la_cola` (`WORKER_IN_API`).
 - No envía WhatsApp ni SMS (D-38).
 - No hay casilla de consentimiento para recordatorios (D-37).
 - Las alertas no llegan en tiempo real: el frontend las consulta cada cierto tiempo.
+
+## S8 — Auditoría, reportes e inventario
+
+**Rama:** `cc/feat-reportes-inventario` · **Migración:** `0012` · **ADR:** 0013
+
+### Qué cambió
+
+- **Bitácora consultable** (solo admin): filtros por fecha, usuario, acción y entidad, con
+  paginación por cursor. Cada consulta queda registrada.
+- **Reportes** (solo leen; días completos en hora de Panamá; sin fechas = del día 1 del
+  mes a hoy; hasta 366 días):
+  - Citas: por estado, por odontólogo, por día, tasa de inasistencia, tasa de
+    cancelación y los 10 motivos más frecuentes.
+  - Ingresos: total cobrado sin anulados, por forma de pago y por día, promedio, pacientes
+    que pagaron y anulados aparte.
+  - Pacientes: nuevos del periodo, activos en total y atendidos en el periodo.
+- **Inventario**: productos (código, categoría, unidad, mínimo, costo, proveedor, lote,
+  vencimiento, ubicación) y movimientos (inicial, entrada, salida, ajuste por conteo). La
+  existencia es la suma de los movimientos; los movimientos no se editan ni se borran.
+- Tablas nuevas `inventory_items` e `inventory_movements` (con RLS) e índice nuevo en
+  `audit_log`. Sin variables de entorno nuevas.
+- Endpoints:
+
+| Método y ruta | Qué hace |
+| --- | --- |
+| `GET /api/v1/audit-log?from=&to=&actor_user_id=&action=&entity_type=&entity_id=&limit=&cursor=` | Bitácora (admin) |
+| `GET /api/v1/reports/appointments?from=&to=&dentist_id=` | Reporte de citas (admin, odontólogo) |
+| `GET /api/v1/reports/income?from=&to=` | Reporte de ingresos (admin) |
+| `GET /api/v1/reports/patients?from=&to=` | Reporte de pacientes (admin, odontólogo) |
+| `GET /api/v1/inventory/items?q=&category=&stock=&include_archived=` | Productos con existencias; `stock`: todos, disponible, bajo, agotado, vencimiento |
+| `POST /api/v1/inventory/items` | Alta (admin, recepción), con `initial_quantity` opcional |
+| `GET` y `PATCH /api/v1/inventory/items/{id}` | Ver y editar datos (no la existencia) |
+| `POST /api/v1/inventory/items/{id}/archive` | Retirar (admin) |
+| `POST /api/v1/inventory/items/{id}/movements` | `{"kind": "entrada" \| "salida" \| "ajuste", "quantity": ...}` |
+| `GET /api/v1/inventory/movements?item_id=&kind=&from=&to=&limit=` | Historial de movimientos |
+| `GET /api/v1/inventory/summary` | Activos, bajos, agotados, vencidos, por vencer y valor |
+
+### Qué probar
+
+**Criterio del sprint: los reportes coinciden con los datos de prueba.**
+
+1. Elija un día futuro (por ejemplo el próximo martes) y cree en ese día, con dos
+   odontólogos, estas citas: Marta 9:00, 10:00, 11:00, 12:00, 14:00 y 21:00; Luis 9:00,
+   10:00 y 11:00. Cámbieles el estado en la base (las citas futuras no se pueden marcar
+   atendidas desde la API):
+   `UPDATE appointments SET status = 'atendida' WHERE ...` para Marta 9:00 y 10:00 y Luis
+   9:00; `no_asistio` para Marta 11:00 y Luis 10:00; `cancelada` (con `cancel_reason`)
+   Marta 12:00; `reprogramada` Luis 11:00; `confirmada` Marta 14:00; Marta 21:00 queda
+   `pendiente`.
+2. `GET /reports/appointments?from=<día>&to=<día>`. **Espera:** `total` 8 (la
+   reprogramada no suma), `atendida` 3, `no_asistio` 2, `no_show_rate` `"40.0"`,
+   `cancellation_rate` `"12.5"`, Marta 6 citas y Luis 2. La cita de las 21:00 cuenta en
+   ese día aunque en UTC ya es el siguiente.
+3. Hoy, cobre 40.00 en efectivo, 60.00 por Yappy y 25.50 con tarjeta de crédito (dos
+   pacientes), más 10.00 en efectivo que luego anula. `GET /reports/income`. **Espera:**
+   `total` `"125.50"`, `count` 3, `average` `"41.83"`, `patients_paying` 2, anulado
+   `"10.00"` aparte; la suma de `by_day` da el total.
+4. Como odontólogo, ingresos: 403; citas: 200. Como recepción, reportes: 403.
+5. `from` mayor que `to`, o más de 366 días: 422 `invalid_period`.
+
+**Bitácora**
+
+6. Como admin, `GET /audit-log?action=patient_created&limit=2`. **Espera:** los dos más
+   recientes con el nombre de quien actuó y `next_cursor`; pidiendo con `cursor` sale la
+   siguiente página sin repetir. `entity_type=patient&entity_id=<id>` da la historia de
+   ese paciente. Como recepción: 403. Un cursor inventado: 422 `invalid_cursor`.
+
+**Inventario**
+
+7. Como recepción, cree "Guantes de nitrilo" (`MAT-001`, bioseguridad, mínimo 6, costo
+   8.50, `initial_quantity` 18). **Espera:** 201, `quantity` `"18.00"`, `disponible`,
+   `value` `"153.00"`. Otro con `mat-001`: 409 `sku_taken`.
+8. Como odontólogo: entrada 2 → 20; salida 14.5 → 5.50 y `bajo`; ajuste a 4 (conteo
+   físico) → movimiento de −1.50. Salida de 4.01: 409 `insufficient_stock`. Fecha futura,
+   cantidad 0 o `kind` `inicial`: 422.
+9. `GET /inventory/items?q=nitrilo`, `?stock=bajo`, `?stock=vencimiento` (cree uno que
+   venza en 20 días y otro vencido) y `GET /inventory/summary`: los conteos coinciden con
+   lo que creó.
+10. Como admin, retire el producto: ya no admite movimientos (409) y su código queda
+    libre para uno nuevo. Recepción no puede retirar (403).
+11. En la base, `UPDATE inventory_movements SET delta = 50;` o `DELETE ...` fallan.
+
+### Pruebas automáticas
+
+`backend/tests/test_reports.py` (el criterio lo cubre
+`test_reporte_de_citas_coincide_con_los_datos` y
+`test_reporte_de_ingresos_y_pacientes_de_hoy`) y `backend/tests/test_inventory.py`
+(incluye `test_salidas_simultaneas_no_dejan_existencias_negativas`: diez salidas a la vez
+sobre 5 unidades, salen cinco y la existencia queda en 0).
+
+### Lo que todavía no hace
+
+- No exporta reportes a Excel o PDF; el frontend los presenta.
+- No descuenta insumos al atender una cita ni genera órdenes de compra (D-47).
+- No audita las lecturas de la ficha del paciente (D-06 sigue abierta).

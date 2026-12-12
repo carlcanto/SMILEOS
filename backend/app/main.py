@@ -14,14 +14,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.bootstrap import ensure_bootstrap_admin
 from app.migrations import upgrade_to_head
 from app.modules.agenda.api.router import router as agenda_router
+from app.modules.audit.api.router import router as audit_router
 from app.modules.clinical.api.router import router as clinical_router
 from app.modules.finance.api.router import router as finance_router
 from app.modules.identity.api.router import router as identity_router
 from app.modules.identity.composition import build_runtime
 from app.modules.imaging.api.router import router as imaging_router
+from app.modules.inventory.api.router import router as inventory_router
 from app.modules.notifications.api.router import router as notifications_router
 from app.modules.notifications.composition import make_processor
 from app.modules.patients.api.router import router as patients_router
+from app.modules.reports.api.router import router as reports_router
 from app.shared import health, public_config
 from app.shared.config import Settings, get_settings
 from app.shared.db import create_engine, create_session_factory
@@ -119,4 +122,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(imaging_router)
     app.include_router(finance_router)
     app.include_router(notifications_router)
+    app.include_router(inventory_router)
+    app.include_router(reports_router)
+    app.include_router(audit_router)
     return app
