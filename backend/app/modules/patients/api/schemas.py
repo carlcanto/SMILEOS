@@ -19,6 +19,7 @@ from app.modules.patients.domain.entities import (
     PatientStatus,
     PatientType,
     Sex,
+    normalize_cedula,
 )
 from app.shared.domain import DomainError
 
@@ -68,7 +69,17 @@ Text4000 = Annotated[
 ]
 
 Required = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-Cedula = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)]
+
+
+def _cedula(value: Any) -> Any:
+    return normalize_cedula(value) if isinstance(value, str) else value
+
+
+Cedula = Annotated[
+    str,
+    BeforeValidator(_cedula),
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=32),
+]
 Phone = Text32
 OptEnum = BeforeValidator(_blank_to_none)
 

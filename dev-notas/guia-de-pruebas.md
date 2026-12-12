@@ -1250,3 +1250,21 @@ administrador la desbloquea como siempre.
 5. Desbloquear la cuenta como administrador. **Espera:** el login vuelve a funcionar.
 
 **Pruebas automáticas:** `test_probar_la_contrasena_actual_tambien_bloquea`.
+
+## Cédula escrita de otra forma
+
+### Qué cambió
+
+La cédula se guardaba tal como se escribía, así que "pe-12-345", "PE-12-345" o
+"PE - 12 - 345" creaban tres pacientes distintos para la misma persona. Ahora se guarda sin
+espacios y en mayúsculas, al crear y al editar, y la repetida responde 409
+`cedula_already_exists`. Los ceros a la izquierda no se tocan (D-69).
+
+### Qué probar
+
+1. Crear un paciente con cédula ` pe - 12 - 345 `.
+2. Esperado: la ficha muestra `PE-12-345`.
+3. Crear otro paciente con cédula `PE-12-345` o `pe-12-345`.
+4. Esperado: 409 `cedula_already_exists`.
+5. Buscar `pe-12-345` en el listado.
+6. Esperado: aparece un solo paciente.
