@@ -1343,3 +1343,7 @@ antes de quitar el rol.
 2. Esperado: todas pasan.
 3. Con un usuario `soporte` creado, `uv run alembic downgrade 0003`.
 4. Esperado: baja sin error (después, `uv run alembic upgrade head` para volver).
+
+La misma prueba genera `docs/seguridad/matriz-de-permisos.md`: una tabla con cada operación
+y si `admin`, odontólogo, recepción y `soporte` pueden usarla. Si alguien cambia un permiso
+sin actualizar la tabla, CI falla. Sirve para revisar la matriz de roles de la tesis.

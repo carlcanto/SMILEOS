@@ -14,7 +14,7 @@ queda por correr contra una instalación con Docker [POR CONFIRMAR, D-55].
 
 | Protección | Dónde | Prueba |
 | --- | --- | --- |
-| Cada endpoint exige sesión y rol (`AdminUser`, `ClinicalStaff`, `DentistOrAdmin`, `require_roles`) | `identity/api/dependencies.py` | Pruebas de permisos en cada módulo (`test_*`: 403 para roles sin acceso) |
+| Cada endpoint exige sesión y rol (`AdminUser`, `ClinicalStaff`, `DentistOrAdmin`, `require_roles`) | `identity/api/dependencies.py`; `docs/seguridad/matriz-de-permisos.md` | Pruebas de permisos en cada módulo; `test_route_permissions.py` recorre todas las rutas sin sesión y con cada rol |
 | El usuario se lee de la base en cada petición: desactivar o cambiar roles tiene efecto inmediato | `AuthenticateAccessToken` | `test_identity_auth.py` |
 | Siempre queda un administrador activo (filas bloqueadas con `FOR UPDATE`) | `_ensure_not_last_admin` | `test_identity_users.py` |
 | RLS activado en todas las tablas: la API REST de Supabase no expone datos aunque se use su llave pública | migraciones | `test_migrations.py` (falla si una tabla nueva no activa RLS) |
