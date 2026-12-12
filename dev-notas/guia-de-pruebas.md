@@ -99,6 +99,11 @@ mejoras pequeñas, cada una con su sección al final:
 - `/docs` con un resumen en español para cada operación.
 - El recorrido rápido ahora también cubre evolución, imágenes, alertas e inventario (31 pasos).
 - `docs/integracion-frontend.md` dice qué operaciones de la API le tocan a cada pantalla.
+- Altas simultáneas con la misma cédula, el mismo correo o el mismo consultorio dejan uno solo.
+- CI corre bandit (análisis estático de seguridad) sobre el backend.
+- El comprobante cambia comillas tipográficas y guiones largos por los simples.
+- Los errores dicen el nombre del campo en español ("El campo «nombre» no puede quedar vacío.")
+  y el detalle de un 422 explica en español qué falló.
 
 Las decisiones nuevas de esta revisión son D-63 (cuánto crece la bitácora), D-64
 (citas de un paciente borrado), D-65 (citas de un odontólogo desactivado), D-66 (mensaje
