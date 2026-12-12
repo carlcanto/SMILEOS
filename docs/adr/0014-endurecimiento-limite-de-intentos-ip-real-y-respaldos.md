@@ -18,7 +18,9 @@ restauración probada".
    actualiza con un `INSERT ... ON CONFLICT` atómico, así funciona igual con varias
    instancias de la API y sin Redis (como la cola, ADR-0003).
    - Cuenta: 5 fallos en 15 minutos la bloquean 15 minutos. IP: 30 fallos (más alto, porque
-     en la clínica todos salen por la misma red) [POR CONFIRMAR, D-49].
+     en la clínica todos salen por la misma red) [POR CONFIRMAR, D-49]. El límite por IP
+     solo se aplica con `TRUSTED_PROXIES` definido: sin él la API ve la IP de nginx o de
+     Render, la misma para todos, y 30 fallos de cualquiera bloquearían a toda la clínica.
    - Bloqueada, la API responde **429 `too_many_attempts`** con `Retry-After`, sin verificar
      la contraseña. El bloqueo va por correo y no por usuario: la respuesta es la misma
      exista o no la cuenta.

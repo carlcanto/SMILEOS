@@ -59,6 +59,10 @@ class LoginLimits:
     ip_max_failures: int
     window: timedelta
     lockout: timedelta
+    # El límite por IP solo tiene sentido si la IP es la del cliente. Sin proxies de
+    # confianza la API ve la IP de nginx o de Render, común a todos: 30 fallos de cualquiera
+    # bloquearían el login de toda la clínica. Por eso se activa con TRUSTED_PROXIES.
+    per_ip: bool = True
 
 
 def account_key(email: str) -> str:

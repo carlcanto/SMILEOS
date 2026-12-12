@@ -836,3 +836,22 @@ de nuevo en un minuto.") y `Retry-After: 60`, en vez de una página HTML.
    `nginx -t` y 25 peticiones seguidas.
 2. La web hoy muestra "No se pudo iniciar sesión. Intente de nuevo." en ese caso; mostrar
    el mensaje del bloqueo es decisión de Virgilio (D-61).
+
+## Límite por IP solo con proxies de confianza
+
+**Rama:** `cc/feat-limite-ip-con-proxies`
+
+### Qué cambió
+
+El límite de 30 fallos por IP solo se aplica cuando `TRUSTED_PROXIES` está definido. Sin
+esa variable la API ve la IP de nginx o de Render, la misma para todos, y 30 fallos de
+cualquiera habrían bloqueado el login de toda la clínica. El límite por cuenta se aplica
+siempre. En el stack local `TRUSTED_PROXIES` ya viene definido; en Render hay que agregar
+`TRUSTED_PROXIES=*` (`docs/despliegue-nube.md`, paso 3.4).
+
+### Qué probar
+
+1. Stack local (con `TRUSTED_PROXIES` por defecto): los pasos 1 a 5 de S9 dan lo mismo.
+2. Con la API sin `TRUSTED_PROXIES` (por ejemplo, en Render antes de agregarla): fallar con
+   40 correos distintos y luego entrar con una cuenta válida. **Espera:** entra; en la
+   bitácora no hay `login_locked` con `scope` `ip`.

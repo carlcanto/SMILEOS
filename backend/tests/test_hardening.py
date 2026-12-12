@@ -45,7 +45,14 @@ def actions(action: str) -> list[tuple[object, ...]]:
 @pytest.fixture
 def strict_client(settings: Settings, clean_database: None) -> Iterator[TestClient]:
     configured = settings.model_copy(
-        update={"login_max_failures": 3, "login_ip_max_failures": 8, "login_lockout_minutes": 10}
+        update={
+            "login_max_failures": 3,
+            "login_ip_max_failures": 8,
+            "login_lockout_minutes": 10,
+            # El límite por IP se activa con proxies de confianza; TestClient llega como
+            # "testclient".
+            "trusted_proxies": ["testclient"],
+        }
     )
     with TestClient(create_app(configured)) as test_client:
         yield test_client
@@ -147,6 +154,23 @@ def test_una_ip_que_prueba_muchas_cuentas_se_bloquea(
     assert status == 429
     scopes = [row[0]["scope"] for row in actions("login_locked")]  # type: ignore[index]
     assert scopes == ["ip"]
+
+
+@requires_database
+def test_sin_proxies_de_confianza_no_hay_limite_por_ip(
+    settings: Settings, clean_database: None, make_user: UserFactory
+) -> None:
+    # Detrás de un proxy sin TRUSTED_PROXIES todos llegan con la misma IP: limitar por IP
+    # bloquearía a toda la clínica. Solo cuenta el límite por cuenta.
+    configured = settings.model_copy(
+        update={"login_max_failures": 3, "login_ip_max_failures": 2, "trusted_proxies": []}
+    )
+    with TestClient(create_app(configured)) as client:
+        make_user()
+        for number in range(4):
+            assert attempt(client, email=f"persona{number}@example.com")[0] == 401
+        assert attempt(client, password=DEFAULT_PASSWORD)[0] == 200
+    assert len(run_sql("SELECT key_hash FROM login_throttle")) == 4  # solo cuentas
 
 
 @requires_database
