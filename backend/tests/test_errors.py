@@ -151,3 +151,10 @@ def test_cada_codigo_de_error_tiene_su_estado_http() -> None:
     source = "\n".join(path.read_text() for path in Path(app_package.__file__).parent.rglob("*.py"))
     codes = set(re.findall(r'DomainError\(\s*"([a-z_]+)"', source))
     assert codes and codes - set(STATUS_BY_CODE) == set()
+
+
+def test_422_explica_el_problema_en_espanol(unreachable_settings: Settings) -> None:
+    with build_client(unreachable_settings) as client:
+        response = client.get("/_t/items/dato-clinico-123")
+    detail = response.json()["error"]["details"][0]
+    assert detail["msg"] == "Se esperaba un número entero."
