@@ -1516,3 +1516,18 @@ inventario ya no depende del módulo de pacientes para buscar.
 1. Crear un producto con código `ESP-5` y nombre `Espejo bucal #5`.
 2. Buscar `esp5`.
 3. **Se espera:** aparece el espejo. Buscar `ESP-5` también lo encuentra, como antes.
+
+## Prueba de las capas de cada módulo
+
+### Qué cambió
+
+`backend/tests/test_architecture.py` comprueba en CI lo que pide ADR-0001: el dominio y los
+casos de uso de cada módulo no importan SQLAlchemy, FastAPI, Pydantic ni otros frameworks,
+ni la infraestructura, la API o la composición de ningún módulo; el dominio tampoco importa
+casos de uso. También revisa los módulos de `app/shared/` que cargan. Hoy todo lo cumple; la
+prueba falla si un cambio futuro rompe la regla.
+
+### Qué probar
+
+1. Desde `backend/`, `uv run pytest tests/test_architecture.py`.
+2. **Se espera:** 2 pruebas correctas.
