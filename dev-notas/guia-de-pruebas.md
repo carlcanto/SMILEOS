@@ -48,6 +48,9 @@ Para los ejemplos de esta guía se usan tres usuarios creados por el administrad
 
 Esta receta es una propuesta (ver `decisiones-abiertas.md`, D-01).
 
+El código y `docs/` citan decisiones de este documento como "D-xx"; en `main` esas
+referencias quedan sin el documento al que apuntan (D-71).
+
 ## Qué hay en `cc/dev` (12-dic)
 
 Los sprints S2 a S9 del plan están completos y con CI en verde. S10 (entrega en la
