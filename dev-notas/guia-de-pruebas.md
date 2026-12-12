@@ -52,7 +52,7 @@ clínica) y el despliegue en la nube quedan fuera de esta guía.
 | S2 Pacientes | El frontend guarda pacientes en la API | El backend está listo; falta que la web use la API (Virgilio) | S2 |
 | S3 Agenda | Dos citas simultáneas son rechazadas por la base | `test_dos_recepcionistas_a_la_vez_solo_una_agenda` | S3 |
 | S4 Expediente | El odontograma se guarda y recupera sin perder símbolos | `test_odontograma_se_guarda_y_recupera_sin_perder_simbolos` | S4 |
-| S5 Imágenes | La misma prueba pasa con los dos adaptadores | `test_imaging.py` con almacenamiento local y Supabase | S5 |
+| S5 Imágenes | La misma prueba pasa con los dos adaptadores | `test_storage.py`: la misma batería con almacenamiento local y Supabase | S5 |
 | S6 Finanzas | No hay dos comprobantes con el mismo número bajo carga | `test_veinte_cobros_simultaneos_no_repiten_numero` | S6 |
 | S7 Notificaciones | Un correo falla sin internet y sale al volver | `test_correo_falla_sin_internet_y_sale_al_volver` y paso 4 a mano | S7 |
 | S8 Auditoría, reportes e inventario | Los reportes coinciden con los datos de prueba | `test_reporte_de_citas_coincide_con_los_datos` | S8 |
