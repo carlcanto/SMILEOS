@@ -1701,3 +1701,17 @@ de bitácora y para la tesis. `docs/integracion-frontend.md` enlaza al catálogo
 1. Hacer un cobro y anularlo; luego `GET /api/v1/audit-log?entity_type=payment` como
    administrador.
 2. **Se espera:** `payment_registered` y `payment_voided`, con los `details` que dice el catálogo.
+
+## Catálogo de códigos de error
+
+### Qué cambió
+
+Nuevo `docs/codigos-de-error.md`: los 75 códigos de error de la API agrupados por estado HTTP,
+con cuándo ocurre cada uno. `docs/integracion-frontend.md` enlaza al catálogo desde "Respuestas
+de error comunes". La prueba `tests/test_error_catalog.py` falla si aparece un código que el
+catálogo no nombra o si el catálogo nombra uno que ya no existe.
+
+### Qué probar
+
+1. Registrar dos veces un paciente con la misma cédula.
+2. **Se espera:** 409 `cedula_already_exists`, como dice el catálogo.
