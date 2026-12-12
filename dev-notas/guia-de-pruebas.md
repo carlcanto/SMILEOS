@@ -1093,7 +1093,7 @@ quedan como errores de quien envía los datos:
 
 | Caso | Antes | Ahora |
 | --- | --- | --- |
-| `GET /patients` o `GET /users` con `page` gigante (más de 9 cifras de 18) | 500 | 422 `validation_error`; `page` admite hasta 100.000 |
+| `GET /patients` o `GET /users` con `page` gigante (por ejemplo 2^63) | 500 | 422 `validation_error`; `page` admite hasta 100.000 |
 | Texto con el carácter nulo `\u0000` en cualquier campo o búsqueda | 500 | 422 `invalid_characters`, sin devolver el texto |
 | `PATCH /patients/{id}` con `status`, `patient_type`, `cedula`, nombres o fecha en `null` | 500 | 422 `required_field` |
 | `POST /clinical/patients/{id}/documents` con `appointment_id` inexistente | 500 | 404 `appointment_not_found` |
