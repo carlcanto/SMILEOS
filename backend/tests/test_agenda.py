@@ -292,6 +292,12 @@ def test_disponibilidad_segun_horario_y_citas(agenda: Agenda) -> None:
         headers=agenda.reception,
     )
     assert bad.status_code == 422
+    unknown = client.get(
+        f"{API}/availability",
+        params={"dentist_id": str(uuid4()), "date": agenda.day.isoformat()},
+        headers=agenda.reception,
+    )
+    assert unknown.status_code == 404 and error_code(unknown) == "dentist_not_found"
 
 
 # --- crear citas ---
