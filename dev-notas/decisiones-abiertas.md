@@ -36,3 +36,10 @@ decide, se marca **Resuelto** con la fecha y la decisión, y el código o el ADR
 | D-27 | Tamaño máximo y formatos | Carlos | 20 MB (`MAX_UPLOAD_MB`); JPEG, PNG, WebP, TIFF y DICOM. PDF no | ADR-0010 |
 | D-28 | ¿Borrar también el archivo cuando se borra una imagen? | La doctora | No: borrado lógico; el archivo se conserva como historia clínica | ADR-0010 |
 | D-29 | Variables de Supabase Storage en Render | Carlos | `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` (y opcionales `STORAGE_BUCKET`, `MAX_UPLOAD_MB`). Sin ellas la API arranca y las imágenes responden 503 | `deploy/env/.env.cloud.example` |
+| D-30 | ¿El comprobante debe ser factura fiscal (DGI, factura electrónica)? | Carlos y la doctora | No: recibo interno numerado que dice "No es una factura fiscal"; encabezado con `CLINIC_NAME`, `CLINIC_TAX_ID`, `CLINIC_ADDRESS` y `CLINIC_PHONE` | ADR-0011, `finance/infrastructure/receipt_pdf.py` |
+| D-31 | Formas de pago | La doctora | Efectivo, tarjeta de crédito, tarjeta de débito, transferencia, Yappy, cheque y otro | `PaymentMethod` en `finance/domain/entities.py` |
+| D-32 | Moneda y formato | Carlos | Balboa/dólar, sin impuestos (ITBMS no se calcula); se imprime `B/. 1,234.50` | `receipt_pdf.money` |
+| D-33 | Cómo se calcula el saldo del paciente | La doctora | Lo realizado (elementos del plan en `completado`) menos lo pagado; se informa también lo aprobado. Saldo negativo = saldo a favor | `GET /patients/{id}/account` |
+| D-34 | Quién cobra, quién anula y quién cierra caja | Carlos y la doctora | Cobran y consultan admin, odontólogo y recepción; cierran caja recepción y admin; anula solo admin y solo antes del cierre | `finance/api/router.py` |
+| D-35 | ¿Se admiten saltos en la numeración? | Carlos | Sí: la secuencia garantiza números únicos, pero un intento fallido consume un número. Si la clínica exige numeración sin saltos, cambiar a un contador con bloqueo | ADR-0011 |
+| D-36 | ¿Una caja para toda la clínica o una por usuario? | La doctora | Una sola caja: el cierre toma todos los cobros abiertos | ADR-0011 |

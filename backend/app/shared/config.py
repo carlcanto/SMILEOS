@@ -78,6 +78,11 @@ class Settings(BaseSettings):
     worker_poll_seconds: float = 30.0
     # Zona horaria de la clínica: define qué es "un día" en la agenda y su horario.
     clinic_timezone: str = "America/Panama"
+    # Encabezado de los comprobantes de pago [POR CONFIRMAR, D-30].
+    clinic_name: str = "Clínica dental"
+    clinic_tax_id: str | None = None
+    clinic_address: str | None = None
+    clinic_phone: str | None = None
     # Firma de los tokens de acceso. Obligatorio y distinto en cada instalación.
     jwt_secret: str
     access_token_minutes: int = 15

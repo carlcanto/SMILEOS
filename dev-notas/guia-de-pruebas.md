@@ -440,3 +440,85 @@ corre también la API completa con cada adaptador.
 
 - No genera miniaturas ni convierte DICOM para verlo en el navegador: el DICOM se descarga.
 - No borra físicamente archivos (D-28).
+
+## S6 — Finanzas
+
+**Rama:** `cc/feat-finanzas` · **Migración:** `0010` · **ADR:** 0011
+
+### Qué cambió
+
+- Tablas `payments` (cobros, con número de comprobante de una secuencia y clave de
+  idempotencia única) y `cash_closures` (cierres de caja), ambas con RLS. Un disparador
+  impide borrar o editar cobros.
+- Variables nuevas (opcionales): `CLINIC_NAME`, `CLINIC_TAX_ID`, `CLINIC_ADDRESS` y
+  `CLINIC_PHONE`, para el encabezado del comprobante.
+- Dependencia nueva del backend: `fpdf2` (reconstruir la imagen Docker).
+- Endpoints (cobran y consultan admin, odontólogo y recepción; ver D-34):
+
+| Método y ruta | Qué hace |
+| --- | --- |
+| `POST /api/v1/payments` | Registra un cobro. Requiere la cabecera `Idempotency-Key` |
+| `GET /api/v1/payments?from=&to=&method=` | Cobros de un periodo |
+| `GET /api/v1/payments/{id}` | Un cobro |
+| `GET /api/v1/payments/{id}/receipt` | Comprobante en PDF |
+| `POST /api/v1/payments/{id}/void` | Anula (solo admin, con `reason`, antes del cierre) |
+| `GET /api/v1/patients/{id}/payments` | Cobros del paciente |
+| `GET /api/v1/patients/{id}/account` | Estado de cuenta: aprobado, realizado, pagado y saldo |
+| `GET /api/v1/cash-closures/preview` | Lo que entraría al cierre ahora (recepción y admin) |
+| `POST /api/v1/cash-closures` | Cierra la caja, con `counted_cash` opcional |
+| `GET /api/v1/cash-closures` y `/{id}` | Cierres anteriores y su detalle |
+
+### Cómo probarlo
+
+Reconstruya el backend y aplique la migración. Necesita un paciente (S2) y, para el saldo,
+un plan de tratamiento (S4).
+
+1. Cobro como recepción (en `/docs` agregue la cabecera; con curl):
+
+   ```bash
+   curl -X POST http://localhost/api/v1/payments \
+     -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+     -H "Idempotency-Key: prueba-0001" \
+     -d '{"patient_id": "<paciente>", "amount": "40.00", "method": "efectivo",
+          "concept": "Limpieza dental"}'
+   ```
+
+   **Espera:** 201 con `receipt_code: "R-000001"` (o el número que siga).
+2. Repita exactamente el mismo comando. **Espera:** 200, el **mismo** `id` y la cabecera
+   `Idempotent-Replayed: true`. No se crea otro cobro.
+3. Repítalo cambiando `amount` a `41.00`. **Espera:** 422 `idempotency_key_reused`.
+4. Sin la cabecera, con monto `0`, negativo o con tres decimales, o con `method` inválido:
+   422, y la respuesta no repite el valor enviado.
+5. Abra `receipt_url` en el navegador (con token) o con curl `-o r.pdf`. **Espera:** PDF
+   A5 con el nombre de la clínica, número, fecha en hora de Panamá, paciente, cédula,
+   concepto, forma de pago, quién recibió, total `B/. 40.00` y la nota "No es una factura
+   fiscal".
+6. Cree un plan con un elemento `completado` de 100 y uno `aprobado` de 250, cobre 60
+   ligado al primero (`plan_item_id`). `GET /patients/{id}/account`. **Espera:**
+   `approved_total 350.00`, `completed_total 100.00`, `paid_total 60.00` (más lo que haya
+   cobrado antes), `balance` = realizado − pagado.
+7. Anule un cobro como odontólogo: 403. Como admin con `{"reason": "Duplicado"}`: 200. De
+   nuevo: 409 `payment_already_voided`. El PDF ahora dice **ANULADO**. El siguiente cobro
+   recibe el número siguiente (el anulado no se reutiliza).
+8. Como recepción, `GET /cash-closures/preview`: cuenta los cobros abiertos, separa los
+   anulados y suma por forma de pago; `expected_cash` es lo cobrado en efectivo.
+9. `POST /cash-closures` con `{"counted_cash": "35.00"}`. **Espera:** 201 con totales y
+   `difference` = contado − esperado. Un segundo cierre enseguida: 409 `nothing_to_close`.
+   Anular un cobro ya cerrado: 409 `payment_closed`.
+10. En la base: `UPDATE payments SET amount = 1;` o `DELETE FROM payments;` fallan
+    ("no se modifican" / "no se borran").
+11. `audit_log`: `payment_registered`, `payment_voided` y `cash_closed`, sin montos ni
+    conceptos.
+
+### Pruebas automáticas
+
+`backend/tests/test_finance.py`. El criterio del sprint lo cubre
+`test_veinte_cobros_simultaneos_no_repiten_numero` (20 cobros a la vez, 20 números
+distintos); además `test_misma_clave_a_la_vez_cobra_una_sola_vez` y
+`test_dos_cierres_a_la_vez_no_cuentan_el_mismo_cobro`.
+
+### Lo que todavía no hace
+
+- No emite factura fiscal ni calcula ITBMS (D-30, D-32).
+- No hay devoluciones como movimiento propio: se anula antes del cierre.
+- No cobra en línea: la conciliación con banco o Yappy es manual.

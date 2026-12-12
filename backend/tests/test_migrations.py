@@ -9,6 +9,7 @@ from sqlalchemy import text
 from app.modules.agenda.infrastructure import orm as _agenda_orm  # noqa: F401
 from app.modules.audit.infrastructure import orm as _audit_orm  # noqa: F401
 from app.modules.clinical.infrastructure import orm as _clinical_orm  # noqa: F401
+from app.modules.finance.infrastructure import orm as _finance_orm  # noqa: F401
 from app.modules.identity.infrastructure import orm as _identity_orm  # noqa: F401
 from app.modules.imaging.infrastructure import orm as _imaging_orm  # noqa: F401
 from app.modules.notifications.infrastructure import orm as _notifications_orm  # noqa: F401
