@@ -129,7 +129,16 @@ def make_logout(session: AsyncSession, runtime: IdentityRuntime) -> Logout:
 
 def make_change_password(session: AsyncSession, runtime: IdentityRuntime) -> ChangePassword:
     d = _Deps(session, runtime)
-    return ChangePassword(d.users, d.refresh_tokens, runtime.hasher, d.audit, d.uow, runtime.clock)
+    return ChangePassword(
+        d.users,
+        d.refresh_tokens,
+        runtime.hasher,
+        d.audit,
+        d.uow,
+        runtime.clock,
+        d.throttle,
+        runtime.login_limits,
+    )
 
 
 def make_authenticate(session: AsyncSession, runtime: IdentityRuntime) -> AuthenticateAccessToken:

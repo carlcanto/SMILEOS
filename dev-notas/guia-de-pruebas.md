@@ -1227,3 +1227,26 @@ que acepta la conexión y nunca contesta (503 en menos de 5 segundos en lugar de
 consulta `pg_sleep` que se corta. Antes del cambio, la misma petición tardó 60,0 segundos.
 
 **Pruebas automáticas:** `test_db_timeouts.py`.
+
+## Cambio de contraseña con límite de intentos
+
+### Qué cambió
+
+Cambiar la propia contraseña pide la actual, pero los fallos no se contaban ni quedaban en
+la bitácora. Con una sesión abierta ajena (una computadora de recepción sin bloquear, por
+ejemplo) se podía probar la contraseña actual sin límite y, al acertarla, cambiarla y dejar
+fuera a su dueño. Ahora cada fallo queda en la bitácora como `password_change_failed` y
+cuenta para el mismo bloqueo del login: tras 5 fallos en 15 minutos la cuenta se bloquea 15
+minutos para entrar y para cambiar la contraseña (429 `too_many_attempts`). Un
+administrador la desbloquea como siempre.
+
+### Qué probar
+
+1. Iniciar sesión y llamar 5 veces `POST /api/v1/auth/change-password` con una
+   `current_password` incorrecta. **Espera:** 422 `wrong_current_password` las 5 veces.
+2. La sexta, con la contraseña correcta. **Espera:** 429 `too_many_attempts`.
+3. Cerrar sesión e intentar entrar con la contraseña correcta. **Espera:** 429.
+4. En la bitácora: 5 eventos `password_change_failed` y un `login_locked`.
+5. Desbloquear la cuenta como administrador. **Espera:** el login vuelve a funcionar.
+
+**Pruebas automáticas:** `test_probar_la_contrasena_actual_tambien_bloquea`.

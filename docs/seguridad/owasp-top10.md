@@ -94,6 +94,7 @@ Pendiente: el frontend tiene 6 vulnerabilidades conocidas en sus dependencias (1
 | Política de contraseñas (al menos 10 caracteres y distinta del correo) | `password_policy.py` | `test_password_policy.py` |
 | Acceso de 15 minutos; refresco rotativo de 7 días con detección de reuso. La revocación es atómica: dos peticiones simultáneas con el mismo token no abren dos sesiones (la segunda cuenta como reuso) | ADR-0004, `SqlRefreshTokenRepository.revoke` | `test_identity_auth.py` |
 | Cambiar la contraseña o desactivar cierra las demás sesiones | `ChangePassword`, `SetUserActive` | — |
+| Cambiar la contraseña exige la actual, y los fallos cuentan para el mismo bloqueo del login: con una sesión robada no se puede adivinar la contraseña y cambiarla | `ChangePassword` | `test_hardening.py` |
 | **Restablecer por un administrador (S9)**: fija una contraseña nueva, cierra sesiones y quita el bloqueo | `ResetPassword` | `test_hardening.py` |
 
 Pendiente: no hay segundo factor (2FA) ni restablecimiento por correo
