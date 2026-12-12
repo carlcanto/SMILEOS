@@ -190,7 +190,7 @@ class UpdateImage(_ImagingUseCase):
         image = await self._load(image_id)
         unknown = set(changes) - set(IMAGE_EDITABLE)
         if unknown:  # pragma: no cover - el esquema de la API ya lo impide
-            raise DomainError("invalid_field", "Hay campos que no se pueden editar.")
+            raise DomainError("validation_error", "Hay campos que no se pueden editar.")
         changed = sorted(k for k, v in changes.items() if getattr(image, k) != v)
         if not changed:
             return image
