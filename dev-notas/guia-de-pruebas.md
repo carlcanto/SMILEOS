@@ -1751,3 +1751,25 @@ comportamiento.
 
 Nada a mano: el bloqueo mutuo solo se da con dos personas agendando en el mismo instante, y lo
 cubre la prueba automática.
+
+## Dos cierres de caja a la vez ya no dan error 500
+
+### Qué cambió
+
+Se encontró la causa del fallo ocasional de `test_anular_y_cerrar_a_la_vez_deja_el_cierre_cuadrado`
+(la prueba que desde antes muestra sus resultados si falla): dos cierres de caja simultáneos
+podían tomar los mismos cobros en distinto orden, Postgres abortaba uno por bloqueo mutuo y ese
+cierre respondía 500 `internal_error`. El registro de Postgres lo confirmó ("deadlock detected"
+entre dos `UPDATE` del cierre). Ahora cada cierre toma antes un candado de Postgres que dura su
+transacción, así los cierres van de a uno; el segundo responde 409 `nothing_to_close` si ya no
+quedan cobros abiertos. Lo explica la actualización del punto 4 de
+`docs/adr/0011-finanzas-cobro-idempotente-y-numeracion-por-secuencia.md`. La prueba nueva
+`test_dos_cierres_a_la_vez_van_de_a_uno` comprueba que el cierre en curso tiene el candado y que
+otro cierre lo espera. Para un cierre normal no cambia nada.
+
+### Qué probar
+
+1. Con al menos un cobro abierto, mandar dos veces casi a la vez `POST /api/v1/cash-closures`
+   como administrador (por ejemplo, dos pestañas de `/docs` o dos terminales con `curl`).
+2. **Se espera:** uno de los dos cierres se guarda y el otro responde 409 `nothing_to_close`.
+   Nunca un error 500.
