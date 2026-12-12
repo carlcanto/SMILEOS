@@ -1630,3 +1630,15 @@ Solo pruebas, sin cambios en la API:
 
 1. En Usuarios, editar a una recepcionista sin género y marcarle también "Odontólogo".
 2. **Se espera:** "Selecciona el género del médico." y los roles no cambian.
+
+## El worker con la cola llena y ante un error inesperado
+
+### Qué cambió
+
+Solo una prueba, sin cambios en el worker. Comprueba que, si un lote sale lleno, el worker pide
+el siguiente de inmediato sin esperar `WORKER_POLL_SECONDS`, y que un error que no es de la base
+de datos queda en el log con su traza (`worker_cycle_failed`) sin detener el proceso.
+
+### Qué probar
+
+Nada a mano: lo cubre `tests/test_worker.py`.
