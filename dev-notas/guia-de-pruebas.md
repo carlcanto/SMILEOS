@@ -1013,3 +1013,28 @@ que hace; no cierra la caja ni toca lo que ya exista. Solo acepta direcciones lo
    inicios de sesión por minuto cortaría el recorrido. Si se corre dos veces en menos de
    un minuto no pasa nada, porque cada corrida usa usuarios nuevos.
 3. Los datos que deja son de prueba; en la base de la clínica no se corre.
+
+## Comprobante con textos largos
+
+**Rama:** `cc/feat-comprobante-textos-largos`
+
+### Qué cambió
+
+- El nombre y la dirección de la clínica (`CLINIC_NAME`, `CLINIC_ADDRESS`) se parten en
+  varias líneas en lugar de salirse por el borde derecho del comprobante.
+- Los valores (paciente, concepto, referencia) se alinean a la izquierda; antes se
+  justificaban y un nombre corto quedaba con espacios enormes entre palabras.
+- El total, la marca de ANULADO y la leyenda "No es una factura fiscal" van siempre juntos:
+  si el contenido es tan largo que no caben, pasan juntos a una segunda hoja.
+
+### Qué probar
+
+1. Con `CLINIC_NAME` largo (por ejemplo "Clínica Odontológica Sonrisa Brillante del Interior
+   de Panamá S.A."), registre un cobro y abra `GET /api/v1/payments/{id}/receipt`.
+   **Espera:** el nombre completo en dos líneas, nada cortado en el borde.
+2. Un cobro normal (concepto de una línea).
+   **Espera:** una sola hoja, con la leyenda al pie.
+3. Un nombre con caracteres fuera del español (emoji, chino).
+   **Espera:** se ven como `?`; el comprobante se genera igual (fuentes base del PDF).
+
+**Prueba automática:** `test_comprobante_pdf_parte_los_textos_largos_sin_salirse`.

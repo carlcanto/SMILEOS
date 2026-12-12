@@ -124,6 +124,36 @@ def test_comprobante_pdf_con_caracteres_raros_y_anulado() -> None:
     assert b"ANULADO" in pdf and b"Lote 77" in pdf and b"RUC 155-1-2026" in pdf
 
 
+def test_comprobante_pdf_parte_los_textos_largos_sin_salirse() -> None:
+    nombre = "Clínica Odontológica Sonrisa Brillante del Interior de Panamá S.A."
+    direccion = (
+        "Vía España, Edificio Plaza Comercial, local 14, planta baja, frente al parque "
+        "Urracá, corregimiento de Bella Vista, Ciudad de Panamá"
+    )
+    settings = Settings(
+        database_url="postgresql+asyncpg://u:p@localhost/db",
+        jwt_secret="x" * 40,
+        clinic_name=nombre,
+        clinic_address=direccion,
+    )
+    payment = make_payment("35.00", PaymentMethod.EFECTIVO, voided=True)
+    payment.concept = "Ortodoncia fase 1 con brackets y controles mensuales " * 5
+    payment.reference = "R" * 120
+    pdf = make_renderer(settings).render(
+        ReceiptView(
+            payment=payment,
+            patient_name="María José Núñez " + "Apellido" * 8,
+            patient_cedula="8-888-8888",
+            received_by_name="Dra. Ana Batista Castillo",
+        )
+    )
+    # El nombre y la dirección ya no van en una sola línea que se sale de la hoja.
+    assert nombre.encode("latin-1") not in pdf
+    assert direccion.encode("latin-1") not in pdf
+    assert "Clínica Odontológica".encode("latin-1") in pdf
+    assert b"No es una factura fiscal" in pdf
+
+
 # ---------------------------------------------------------------- API
 
 
