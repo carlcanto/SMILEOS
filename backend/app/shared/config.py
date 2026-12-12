@@ -76,6 +76,24 @@ class Settings(BaseSettings):
     max_upload_mb: int = 20
     log_level: str = "INFO"
     worker_poll_seconds: float = 30.0
+    # Corre el procesamiento de la cola dentro de la API, para la nube sin proceso worker
+    # (Render Free) [POR CONFIRMAR, D-40]. Con SKIP LOCKED no hay envíos dobles aunque
+    # también corra el worker.
+    worker_in_api: bool = False
+    worker_batch_size: int = 50
+    notification_max_attempts: int = 20
+    notification_retry_base_seconds: float = 30.0
+    notification_retry_max_seconds: float = 1800.0
+    # Correo (SMTP). Sin SMTP_HOST el canal de correo queda apagado y solo salen las
+    # alertas en pantalla.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_from: str | None = None
+    smtp_starttls: bool = True
+    smtp_ssl: bool = False
+    smtp_timeout_seconds: float = 15.0
     # Zona horaria de la clínica: define qué es "un día" en la agenda y su horario.
     clinic_timezone: str = "America/Panama"
     # Encabezado de los comprobantes de pago [POR CONFIRMAR, D-30].
