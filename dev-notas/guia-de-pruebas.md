@@ -94,8 +94,8 @@ mejoras pequeñas, cada una con su sección al final:
 - Una prueba revisa los permisos de todas las rutas: sin sesión y con el rol `soporte`, y
   la tabla de quién puede qué está en `docs/seguridad/matriz-de-permisos.md`.
 - Una base con los datos de `main` sube a la última migración y su usuario sigue entrando.
-- Errores 404, 405 y 413 con mensaje en español; los errores de dato inválido usan siempre
-  el código `validation_error`.
+- Errores 404, 405 y 413 con mensaje en español; el código `invalid_field` (que respondía
+  400) pasó a ser `validation_error` con 422, como los demás datos inválidos.
 - `/docs` con un resumen en español para cada operación.
 - El recorrido rápido ahora también cubre evolución, imágenes, alertas e inventario (31 pasos).
 - `docs/integracion-frontend.md` dice qué operaciones de la API le tocan a cada pantalla.
