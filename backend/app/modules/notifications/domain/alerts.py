@@ -23,6 +23,7 @@ class ReminderView:
     patient_last_name: str
     patient_email: str | None
     dentist_name: str
+    patient_deleted: bool = False
 
 
 @dataclass(frozen=True)

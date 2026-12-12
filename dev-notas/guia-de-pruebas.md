@@ -1038,3 +1038,24 @@ que hace; no cierra la caja ni toca lo que ya exista. Solo acepta direcciones lo
    **Espera:** se ven como `?`; el comprobante se genera igual (fuentes base del PDF).
 
 **Prueba automática:** `test_comprobante_pdf_parte_los_textos_largos_sin_salirse`.
+
+## Recordatorio de un paciente borrado
+
+**Rama:** `cc/feat-recordatorio-paciente-borrado` · **Decisión:** D-64
+
+### Qué cambió
+
+Antes, si se borraba la ficha de un paciente con una cita pendiente, la cita seguía en la
+agenda y el recordatorio le llegaba igual al paciente. Ahora la cita sigue en la agenda,
+pero el recordatorio no sale: queda en la cola como `cancelled` con `last_error`
+`patient_deleted`, y no se crea alerta en pantalla.
+
+### Qué probar
+
+1. Cree un paciente con correo y una cita para dentro de tres días.
+2. Como `admin`, `DELETE /api/v1/patients/{id}`. **Espera:** 204.
+3. `GET /api/v1/notifications` (admin). **Espera:** el recordatorio sigue `pending`
+   hasta 24 horas antes de la cita; cuando le toca, pasa a `cancelled` con
+   `patient_deleted` y no sale ningún correo.
+
+**Prueba automática:** `test_paciente_borrado_no_recibe_recordatorio`.

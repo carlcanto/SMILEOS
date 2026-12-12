@@ -361,6 +361,19 @@ def test_cita_cancelada_vencida_o_correo_rechazado(consultorio: Consultorio) -> 
 
 
 @requires_database
+def test_paciente_borrado_no_recibe_recordatorio(consultorio: Consultorio) -> None:
+    patient = consultorio.patient("8-1-1")
+    consultorio.appointment(patient)
+    response = consultorio.client.delete(f"{API}/patients/{patient}", headers=consultorio.admin)
+    assert response.status_code == 204, response.text
+    email = FakeEmail()
+    process(consultorio.settings, email, due_clock())
+    assert outbox()[0][:3] == ("cancelled", 1, "patient_deleted")
+    assert email.sent == []
+    assert run_sql("SELECT count(*) FROM staff_alerts") == [(0,)]
+
+
+@requires_database
 def test_agota_los_intentos_y_queda_muerto(consultorio: Consultorio) -> None:
     consultorio.appointment(consultorio.patient("8-1-1"))
     settings = consultorio.settings.model_copy(update={"notification_max_attempts": 2})

@@ -196,6 +196,9 @@ class OutboxProcessor:
         view = await unit.reminder(appointment_id) if appointment_id else None
         if view is None or view.status not in ACTIVE_APPOINTMENT:
             return _Outcome(OutboxStatus.CANCELLED, {}, reason="appointment_inactive")
+        if view.patient_deleted:
+            # La ficha se borró y la cita quedó en la agenda: no se le escribe al paciente.
+            return _Outcome(OutboxStatus.CANCELLED, {}, reason="patient_deleted")
         if view.starts_at <= now:
             return _Outcome(OutboxStatus.DEAD, {}, reason="expired")
         await unit.add_alert(
