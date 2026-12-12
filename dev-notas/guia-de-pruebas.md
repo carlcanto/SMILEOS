@@ -21,6 +21,11 @@ La documentación interactiva queda en `http://127.0.0.1:8000/docs`: allí se pu
 **Authorize** con el token de `POST /api/v1/auth/login` y probar cada endpoint. Con el perfil
 local completo (`deploy/`), la API está detrás de nginx en `/api/v1`.
 
+Si ya tiene una base creada con lo que hay en `main` (migración `0003`, con usuarios), no hace
+falta empezar de cero: `uv run alembic upgrade head` la lleva a `0013`.
+**Espera:** los usuarios y sus roles siguen ahí, entran con la misma contraseña y los campos
+nuevos de usuario quedan vacíos.
+
 Las pruebas automáticas, con una base de pruebas aparte:
 
 ```bash
