@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from app.migrations import MIGRATION_LOCK_ID
 from app.modules.audit.infrastructure import orm as _audit_orm  # noqa: F401, I001
 from app.modules.identity.infrastructure import orm as _identity_orm  # noqa: F401, I001
+from app.modules.patients.infrastructure import orm as _patients_orm  # noqa: F401, I001
 from app.shared.config import get_settings
 from app.shared.db import Base
 

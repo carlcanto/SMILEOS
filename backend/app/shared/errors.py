@@ -25,6 +25,11 @@ STATUS_BY_CODE: dict[str, int] = {
     "weak_password": 422,
     "gender_required": 422,
     "wrong_current_password": 422,
+    "patient_not_found": 404,
+    "cedula_already_exists": 409,
+    "invalid_birth_date": 422,
+    "invalid_consent_date": 422,
+    "required_field": 422,
 }
 
 
