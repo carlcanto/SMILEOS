@@ -1135,3 +1135,23 @@ Después de corregirlos, la misma búsqueda se repitió con datos ya cargados (u
 con cita, odontograma, cobro y cierre de caja) y con tres roles: administrador (9.260
 peticiones), odontóloga (9.155) y recepción (8.923). Ninguna dio 500 ni dejó una traza en
 el log. Lo que un rol no puede hacer respondió 401 o 403.
+
+## El stack local se prueba en CI
+
+### Qué cambió
+
+El paso `images` del CI solo construía las imágenes. Ahora el paso `stack` levanta el mismo
+`deploy/docker-compose.local.yml` que se usa en la clínica (base, api, worker y web), corre
+las migraciones, crea un administrador con una contraseña de un solo uso y comprueba la
+instalación de dos formas: `deploy/verify.sh http://localhost --full` por nginx y
+`backend/scripts/recorrido.py` directo contra la API. También revisa que el worker siga
+corriendo. Si algo falla, el CI muestra los últimos logs de los contenedores. Los secretos
+del `.env` se generan en cada corrida y no se guardan.
+
+### Qué probar
+
+1. En GitHub, *Actions*, abrir una corrida de `cc/dev`. **Espera:** el paso `stack` en verde,
+   con "Resultado: N correctas, 0 con falla" en la verificación y "25 de 25 pasos bien" en el
+   recorrido.
+2. En tu máquina, los mismos comandos del paso (sección "Antes de probar") dan el mismo
+   resultado.
