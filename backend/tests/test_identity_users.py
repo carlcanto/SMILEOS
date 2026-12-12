@@ -287,6 +287,28 @@ def test_el_genero_solo_es_obligatorio_para_odontologos(
     assert odontologo.json()["error"]["code"] == "gender_required"
 
 
+def test_dar_el_rol_de_odontologo_pide_el_genero(
+    client: TestClient, make_user: UserFactory
+) -> None:
+    headers = admin_headers(client, make_user)
+    sin_genero = {k: v for k, v in NEW_USER.items() if k != "gender"}
+    user_id = client.post("/api/v1/users", json=sin_genero, headers=headers).json()["id"]
+    url = f"/api/v1/users/{user_id}"
+
+    missing = client.patch(url, json={"roles": ["recepcion", "odontologo"]}, headers=headers)
+    assert missing.status_code == 422 and missing.json()["error"]["code"] == "gender_required"
+    unchanged = run_sql("SELECT role_code FROM user_roles WHERE user_id = :id", id=user_id)
+    assert unchanged == [("recepcion",)]
+
+    given = client.patch(
+        url, json={"roles": ["odontologo"], "gender": "masculino"}, headers=headers
+    )
+    assert given.status_code == 200, given.text
+    assert given.json()["roles"] == ["odontologo"] and given.json()["gender"] == "masculino"
+    changed = client.patch(url, json={"gender": "femenino"}, headers=headers)
+    assert changed.status_code == 200 and changed.json()["gender"] == "femenino"
+
+
 def test_el_directorio_lista_solo_odontologos_activos_con_genero(
     client: TestClient, make_user: UserFactory
 ) -> None:

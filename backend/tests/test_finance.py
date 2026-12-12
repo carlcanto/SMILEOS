@@ -614,14 +614,16 @@ def test_anular_y_cerrar_a_la_vez_deja_el_cierre_cuadrado(caja: Caja, settings: 
     ]
     assert not unexpected, unexpected
     closures = [r for r in results if isinstance(r, CashClosure)]
-    assert sum(c.payments_count + c.voided_count for c in closures) == 10
+    # Si algo falla, el mensaje muestra qué devolvió cada uno de los veinte intentos.
+    assert sum(c.payments_count + c.voided_count for c in closures) == 10, results
     # El recuento de anulados de cada cierre coincide con lo que quedó en la base.
     for closure in closures:
         assert run_sql(
             "SELECT count(*) FROM payments WHERE cash_closure_id = :id AND voided_at IS NOT NULL",
             id=str(closure.id),
-        ) == [(closure.voided_count,)]
-    assert run_sql("SELECT count(*) FROM payments WHERE cash_closure_id IS NULL") == [(0,)]
+        ) == [(closure.voided_count,)], results
+    open_rows = run_sql("SELECT received_at FROM payments WHERE cash_closure_id IS NULL")
+    assert open_rows == [], (open_rows, results)
 
 
 @requires_database

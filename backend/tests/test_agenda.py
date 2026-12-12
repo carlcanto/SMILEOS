@@ -251,6 +251,10 @@ def test_horario_semanal_del_odontologo(agenda: Agenda) -> None:
     assert client.put(url, json={"blocks": []}, headers=agenda.admin).json()["blocks"] == []
     not_dentist = client.get(f"{API}/dentists/{uuid4()}/schedule", headers=agenda.admin)
     assert not_dentist.status_code == 404 and error_code(not_dentist) == "dentist_not_found"
+    unknown = client.put(
+        f"{API}/dentists/{uuid4()}/schedule", json={"blocks": blocks}, headers=agenda.admin
+    )
+    assert unknown.status_code == 404 and error_code(unknown) == "dentist_not_found"
 
 
 @requires_database
