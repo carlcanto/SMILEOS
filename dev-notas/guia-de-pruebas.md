@@ -1558,3 +1558,22 @@ documentación.
 2. **Se espera:** 201 (o 200) "Respuesta correcta", 401 "Falta la sesión o ya venció." y 422
    "Los datos enviados no son válidos." con el esquema `ErrorResponse`.
 3. Al final de la página, en "Schemas", no aparece `HTTPValidationError`.
+
+## El mismo mensaje para un periodo al revés en todos los listados
+
+### Qué cambió
+
+Cada módulo decía de otra forma que el periodo pedido estaba al revés. Ahora hay dos
+mensajes, según el tipo de filtro, con el mismo código `invalid_period` (422):
+
+- Con fecha y hora (agenda, cobros, cierres de caja, bitácora): "El final del periodo debe ser
+  posterior al inicio."
+- Con días (reportes, fechas de una fase del plan, movimientos de inventario): "La fecha
+  final no puede ser anterior a la inicial."
+
+### Qué probar
+
+1. `GET /api/v1/payments?from=2026-12-12T10:00:00-05:00&to=2026-12-01T10:00:00-05:00`.
+2. **Se espera:** 422 `invalid_period` con "El final del periodo debe ser posterior al inicio."
+3. `GET /api/v1/reports/income?from=2026-12-12&to=2026-12-01`.
+4. **Se espera:** 422 `invalid_period` con "La fecha final no puede ser anterior a la inicial."

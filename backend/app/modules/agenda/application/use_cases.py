@@ -519,7 +519,9 @@ class ListAppointments:
         statuses: list[AppointmentStatus] | None = None,
     ) -> list[AppointmentView]:
         if end <= start:
-            raise DomainError("invalid_period", "El final del rango debe ser posterior al inicio.")
+            raise DomainError(
+                "invalid_period", "El final del periodo debe ser posterior al inicio."
+            )
         if end - start > MAX_LIST_RANGE:
             raise DomainError("invalid_period", "Consulte como máximo dos meses a la vez.")
         return await self._appointments.list_views(
