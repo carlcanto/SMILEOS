@@ -1,6 +1,7 @@
+import asyncio
 from datetime import date, timedelta
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,8 +9,18 @@ from fastapi.testclient import TestClient
 from app.modules.identity.domain.entities import Role
 from app.modules.patients import composition as patients_composition
 from app.modules.patients.api import router as patients_router
+from app.modules.patients.composition import make_register_patient
 from app.modules.patients.domain.entities import age_on, normalize_search_text
-from tests.conftest import UserFactory, bearer, login, requires_database, run_sql
+from app.shared.db import create_engine, create_session_factory
+from app.shared.domain import DomainError, RequestContext
+from tests.conftest import (
+    TEST_DATABASE_URL,
+    UserFactory,
+    bearer,
+    login,
+    requires_database,
+    run_sql,
+)
 from tests.test_clinic_time import NightClock
 
 API = "/api/v1/patients"
@@ -155,6 +166,65 @@ def test_la_misma_cedula_escrita_distinto_no_crea_otro_paciente(
         assert response.json()["error"]["code"] == "cedula_already_exists"
     found = client.get(API, params={"q": "pe-12-345"}, headers=headers).json()
     assert [item["id"] for item in found["items"]] == [patient["id"]]
+
+
+def register_at_once(actor: UUID, cedulas: list[str]) -> list[Any]:
+    """Registra un paciente por cédula, todos a la vez, cada uno en su propia sesión."""
+    assert TEST_DATABASE_URL is not None
+    database_url = TEST_DATABASE_URL
+
+    async def run() -> list[Any]:
+        engine = create_engine(database_url)
+        factory = create_session_factory(engine)
+
+        async def attempt(index: int, cedula: str) -> Any:
+            async with factory() as session:
+                data = {
+                    "cedula": cedula,
+                    "first_name": f"Paciente {index}",
+                    "last_name": "Simultáneo",
+                    "birth_date": date(1990, 1, 1),
+                }
+                return await make_register_patient(session).execute(
+                    actor, data=data, history=None, consents=[], ctx=RequestContext()
+                )
+
+        try:
+            return list(
+                await asyncio.gather(
+                    *(attempt(i, cedula) for i, cedula in enumerate(cedulas)),
+                    return_exceptions=True,
+                )
+            )
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(run())
+
+
+@requires_database
+def test_seis_altas_a_la_vez_con_la_misma_cedula_dejan_una_ficha(
+    client: TestClient, make_user: UserFactory
+) -> None:
+    staff(client, make_user)
+    actor = run_sql("SELECT id FROM users WHERE email = 'recepcion@example.com'")[0][0]
+    results = register_at_once(actor, ["9-999-999"] * 6)
+    failures = [r for r in results if isinstance(r, BaseException)]
+    assert len(failures) == 5
+    assert all(isinstance(f, DomainError) and f.code == "cedula_already_exists" for f in failures)
+    assert run_sql("SELECT count(*) FROM patients WHERE cedula = '9-999-999'") == [(1,)]
+
+
+@requires_database
+def test_altas_a_la_vez_reciben_numeros_de_expediente_distintos(
+    client: TestClient, make_user: UserFactory
+) -> None:
+    staff(client, make_user)
+    actor = run_sql("SELECT id FROM users WHERE email = 'recepcion@example.com'")[0][0]
+    results = register_at_once(actor, [f"7-700-{i}" for i in range(8)])
+    assert not [r for r in results if isinstance(r, BaseException)]
+    numbers = [r.patient.record_number for r in results]
+    assert len(set(numbers)) == 8
 
 
 @requires_database

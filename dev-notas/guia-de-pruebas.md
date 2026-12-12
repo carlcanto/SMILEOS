@@ -1293,6 +1293,11 @@ espacios y en mayúsculas, al crear y al editar, y la repetida responde 409
 5. Buscar `pe-12-345` en el listado.
 6. Esperado: aparece un solo paciente.
 
+Dos pruebas nuevas cubren las altas al mismo tiempo (dos recepcionistas guardando a la vez):
+`test_seis_altas_a_la_vez_con_la_misma_cedula_dejan_una_ficha` (una entra y las demás reciben
+409) y `test_altas_a_la_vez_reciben_numeros_de_expediente_distintos`. No hizo falta cambiar
+código: la base ya lo impedía; ahora queda probado.
+
 ## Consultorios y procedimientos sin duplicados por mayúsculas
 
 ### Qué cambió
