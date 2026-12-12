@@ -1715,3 +1715,21 @@ catálogo no nombra o si el catálogo nombra uno que ya no existe.
 
 1. Registrar dos veces un paciente con la misma cédula.
 2. **Se espera:** 409 `cedula_already_exists`, como dice el catálogo.
+
+## Catálogo de variables de entorno
+
+### Qué cambió
+
+Nuevo `docs/variables-de-entorno.md`: las 46 variables del backend agrupadas por tema, con su
+valor por defecto, qué hace cada una, si en local se cambia desde `deploy/.env` y si aparece en
+`deploy/env/.env.cloud.example`. `docs/despliegue-nube.md` enlaza a la lista. La prueba
+`tests/test_env_catalog.py` falla si aparece una variable que la lista no nombra, si la lista
+nombra una que ya no existe, o si cambia un valor por defecto o lo que dicen las columnas Local y
+Nube sin actualizar el documento. No cambia ningún valor ni el comportamiento.
+
+### Qué probar
+
+1. Abrir las variables del servicio `smileos-api` en Render y compararlas con las tablas.
+2. **Se espera:** cada variable de Render aparece en la lista, y las que faltan en Render se
+   quedan con el valor de la columna "Por defecto". Sirve para revisar las que aún no se
+   pegaron (`TRUSTED_PROXIES=*`, `WORKER_IN_API=true` y las de Supabase Storage).

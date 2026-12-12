@@ -129,7 +129,7 @@ todavía no llama a la API (muestra datos de prueba); se verá igual hasta que s
    El resto (`STORAGE_BUCKET`, `MAX_UPLOAD_MB`, `CLINIC_TAX_ID`, `CLINIC_ADDRESS`,
    `CLINIC_PHONE`, `CLINIC_TIMEZONE`, `SMTP_STARTTLS`, `SMTP_SSL`, `WORKER_POLL_SECONDS`, `AUDIT_READS`,
    `DATABASE_CONNECT_TIMEOUT_SECONDS`, `DATABASE_COMMAND_TIMEOUT_SECONDS`) tiene
-   un valor por defecto razonable. Todas están comentadas en `deploy/env/.env.cloud.example`.
+   un valor por defecto razonable. Todas están comentadas en `deploy/env/.env.cloud.example`, y la lista completa, con qué hace cada una, está en [variables-de-entorno.md](variables-de-entorno.md).
 
    Opcionales (S9): `LOGIN_MAX_FAILURES` (5), `LOGIN_IP_MAX_FAILURES` (30),
    `LOGIN_WINDOW_MINUTES` (15), `LOGIN_LOCKOUT_MINUTES` (15) y `API_DOCS` (`true`; `false`
