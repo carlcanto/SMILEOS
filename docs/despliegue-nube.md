@@ -113,6 +113,11 @@ todavía no llama a la API (muestra datos de prueba); se verá igual hasta que s
    | `BOOTSTRAP_ADMIN_PASSWORD` | Su contraseña (mínimo 10 caracteres) |
    | `CORS_ORIGINS` | La URL de Vercel del paso 2.4, exacta: `https://<proyecto>.vercel.app` (sin barra final) |
    | `LOG_LEVEL` | `INFO` |
+   | `TRUSTED_PROXIES` | `*` (la API solo se alcanza por el proxy de Render). Sin esta variable la bitácora registra la IP del proxy y no hay límite de intentos por IP, solo por cuenta |
+
+   Opcionales (S9): `LOGIN_MAX_FAILURES` (5), `LOGIN_IP_MAX_FAILURES` (30),
+   `LOGIN_WINDOW_MINUTES` (15), `LOGIN_LOCKOUT_MINUTES` (15) y `API_DOCS` (`true`; `false`
+   apaga `/docs`).
 
    No definir `PORT`: Render lo asigna solo.
 

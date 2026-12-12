@@ -108,7 +108,9 @@ class Login:
     async def execute(self, email: str, password: str, ctx: RequestContext) -> AuthSession:
         now = self._clock.now()
         email = normalize_email(email)
-        keys = [account_key(email)] + ([ip_key(ctx.ip)] if ctx.ip else [])
+        keys = [account_key(email)]
+        if self._limits.per_ip and ctx.ip:
+            keys.append(ip_key(ctx.ip))
         blocked_until = await self._throttle.blocked_until(keys, now)
         user = await self._users.get_by_email(email)
         if blocked_until is not None:

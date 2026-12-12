@@ -68,6 +68,7 @@ def build_runtime(settings: Settings) -> IdentityRuntime:
             ip_max_failures=settings.login_ip_max_failures,
             window=timedelta(minutes=settings.login_window_minutes),
             lockout=timedelta(minutes=settings.login_lockout_minutes),
+            per_ip=bool(settings.trusted_proxies),
         ),
         throttle_secret=hmac.new(
             settings.jwt_secret.encode(), b"smileos-login-throttle", hashlib.sha256
