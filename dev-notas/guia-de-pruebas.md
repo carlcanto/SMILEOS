@@ -1773,3 +1773,21 @@ otro cierre lo espera. Para un cierre normal no cambia nada.
    como administrador (por ejemplo, dos pestañas de `/docs` o dos terminales con `curl`).
 2. **Se espera:** uno de los dos cierres se guarda y el otro responde 409 `nothing_to_close`.
    Nunca un error 500.
+
+## Correo de prueba que no sale
+
+### Qué cambió
+
+Solo una prueba, `test_correo_de_prueba_que_no_sale` en `tests/test_notifications.py`. Antes
+solo se probaba el correo de prueba que sale bien o con el correo apagado. Ahora también:
+si el servidor de correo no responde, el mensaje queda `failed` con `smtp_unreachable` y se
+reintenta más tarde, sin alerta; si el servidor rechaza la dirección, queda `dead` con
+`smtp_recipient_refused` y aparece la alerta `notification_failed` en pantalla. No cambia el
+comportamiento.
+
+### Qué probar
+
+1. Con SMTP configurado, mandar `POST /api/v1/notifications/test-email` a una dirección que
+   el servidor rechace.
+2. **Se espera:** al procesarse la cola, la campana muestra una alerta de notificación
+   fallida, y `GET /api/v1/notifications` muestra el mensaje `dead` con el motivo.

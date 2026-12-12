@@ -522,3 +522,34 @@ def test_la_api_puede_procesar_la_cola(consultorio: Consultorio) -> None:
         else:  # pragma: no cover - solo si falla
             pytest.fail("la API no procesó la cola")
     assert outbox()[0][0] == "sent"
+
+
+@requires_database
+def test_correo_de_prueba_que_no_sale(consultorio: Consultorio) -> None:
+    """Un correo de prueba que el servidor no acepta sigue las mismas reglas que un
+    recordatorio: si el fallo es pasajero se reintenta; si no, queda muerto con alerta."""
+    configured = consultorio.settings.model_copy(
+        update={"smtp_host": "smtp.example.com", "smtp_from": "citas@example.com"}
+    )
+
+    def queue() -> None:
+        with TestClient(create_app(configured)) as client:
+            response = client.post(
+                f"{API}/notifications/test-email",
+                json={"to": "yo@example.com"},
+                headers=bearer(login(client)),
+            )
+            assert response.status_code == 202
+
+    queue()
+    process(configured, FakeEmail(up=False), FakeClock())
+    status, attempts, last_error, result, available_at, kind = outbox()[0]
+    assert (status, attempts, last_error, kind) == ("failed", 1, "smtp_unreachable", "test_email")
+    assert result == {"email": "smtp_unreachable"}
+    assert available_at > FakeClock().now()
+    assert run_sql("SELECT count(*) FROM staff_alerts") == [(0,)]
+
+    queue()
+    process(configured, FakeEmail(permanent=True), FakeClock())
+    assert outbox()[1][:3] == ("dead", 1, "smtp_recipient_refused")
+    assert run_sql("SELECT kind FROM staff_alerts") == [("notification_failed",)]
