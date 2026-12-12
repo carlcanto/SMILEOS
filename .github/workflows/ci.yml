@@ -32,7 +32,11 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Herramientas de Postgres 16 para la prueba de respaldos
         run: |
-          sudo apt-get update -qq
+          # El servidor de pruebas es Postgres 16; pg_dump tiene que ser de la misma versión
+          # mayor, y la imagen de Ubuntu del runner puede traer otra. Se usa el repositorio
+          # oficial de PostgreSQL (PGDG).
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y -qq postgresql-client-16
           echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
       - run: uv sync --frozen
