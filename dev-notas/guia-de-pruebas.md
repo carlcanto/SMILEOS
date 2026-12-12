@@ -801,7 +801,7 @@ con la versión del servidor).
 
 ## Revisión de dependencias en CI
 
-**Rama:** `cc/feat-auditoria-dependencias`
+**Ramas:** `cc/feat-ci-respaldos` y `cc/feat-auditoria-dependencias`
 
 ### Qué cambió
 
