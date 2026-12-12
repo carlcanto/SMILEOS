@@ -367,3 +367,76 @@ queda a medias si falla).
 - No genera PDF de recetas ni documentos: el frontend arma la impresión (D-24).
 - No adjunta radiografías ni fotos al expediente: eso es S5.
 - No registra quién consultó un expediente (solo escrituras); se revisa en S8.
+
+## S5 — Imágenes
+
+**Rama:** `cc/feat-imagenes` · **Migración:** `0009` · **ADR:** 0010
+
+### Qué cambió
+
+- Tabla `images` (datos de cada imagen, con RLS). El archivo va al almacenamiento elegido
+  por `STORAGE_BACKEND`: `local` (volumen `uploads`) o `supabase` (bucket privado).
+- Variables nuevas: `MAX_UPLOAD_MB` (20), y en la nube `SUPABASE_URL`,
+  `SUPABASE_SERVICE_ROLE_KEY` y `STORAGE_BUCKET` (`smileos-images`). Ver D-29.
+- Dependencias nuevas del backend: `httpx` y `python-multipart` (hay que reconstruir la
+  imagen Docker).
+- Endpoints (personal clínico; borrar solo `admin`; ver D-25):
+
+| Método y ruta | Qué hace |
+| --- | --- |
+| `POST /api/v1/patients/{id}/images` | Sube una imagen (multipart: `file`, `kind`, y opcionales `taken_on`, `teeth`, `notes`, `appointment_id`) |
+| `GET /api/v1/patients/{id}/images` | Lista (más reciente primero); filtros `kind` e `include_deleted` |
+| `GET /api/v1/images/{id}` | Datos de una imagen |
+| `GET /api/v1/images/{id}/content` | El archivo (solo con sesión) |
+| `PATCH /api/v1/images/{id}` | Cambiar `kind`, `taken_on`, `teeth` o `notes` |
+| `POST /api/v1/images/{id}/delete` | Borrado lógico con `reason` (solo `admin`) |
+
+### Cómo probarlo
+
+Reconstruya la imagen del backend (`docker compose ... up -d --build`) y aplique la
+migración. Necesita un paciente de S2 y una radiografía o foto cualquiera (JPEG o PNG).
+
+1. En `/docs`, `POST /api/v1/patients/{paciente}/images` con `file` = su JPEG y
+   `kind` = `radiografia_panoramica`; agregue `teeth` dos veces (16 y 26). **Espera:** 201
+   con `content_type: image/jpeg`, `size_bytes`, `sha256`, `teeth: [16, 26]` y
+   `content_url`.
+   Con curl:
+
+   ```bash
+   curl -X POST http://localhost/api/v1/patients/<paciente>/images \
+     -H "Authorization: Bearer <token>" \
+     -F "file=@pano.jpg" -F "kind=radiografia_panoramica" -F "teeth=16" -F "teeth=26"
+   ```
+
+2. Abra `content_url` con el token (curl `-o copia.jpg`). **Espera:** el mismo archivo
+   (compare con `sha256sum`), con `Cache-Control: private, no-store`. Sin token: 401.
+3. Revise dónde quedó: `docker compose ... exec api ls -R /srv/uploads/patients`.
+   **Espera:** `patients/<paciente>/<imagen>.jpg`, sin el nombre original del archivo.
+4. Suba un PDF o un `.txt` renombrado a `.jpg`. **Espera:** 415 `unsupported_file_type`
+   (se mira el contenido, no el nombre). Un archivo vacío: 422 `empty_file`. Uno de más de
+   20 MB: 413 `file_too_large` (o 413 de nginx si pasa de 25 MB).
+5. `teeth=19`: 422 `invalid_teeth`. Un paciente que no existe: 404 `patient_not_found`.
+   Una cita de otro paciente en `appointment_id`: 422 `appointment_patient_mismatch`.
+6. `PATCH /api/v1/images/{id}` con `{"kind": "radiografia_periapical", "teeth": [36]}`.
+   **Espera:** 200 con los cambios.
+7. Como odontólogo, `POST /api/v1/images/{id}/delete` con `{"reason": "Paciente
+   equivocado"}`: 403. Como `admin`: 204; la imagen ya no aparece en la lista ni se
+   descarga (404), pero sí con `include_deleted=true`. El archivo sigue en el volumen.
+8. Con un usuario `soporte`: 403 en todo.
+9. **Nube (cuando Carlos configure Render):** con `STORAGE_BACKEND=supabase`,
+   `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`, repita 1 y 2. **Espera:** en Supabase,
+   Storage muestra el bucket `smileos-images` (privado) con el archivo bajo `patients/`.
+   Sin esas variables la API arranca y la subida responde 503 `storage_unavailable`.
+10. En `audit_log`: `image_uploaded` (tipo, tamaño, paciente; sin el nombre del archivo),
+    `image_updated` (nombres de campos) e `image_deleted`.
+
+### Pruebas automáticas
+
+`backend/tests/test_storage.py` corre la misma batería con los dos adaptadores (con un
+Supabase falso, sin red), que es el criterio del sprint. `backend/tests/test_imaging.py`
+corre también la API completa con cada adaptador.
+
+### Lo que todavía no hace
+
+- No genera miniaturas ni convierte DICOM para verlo en el navegador: el DICOM se descarga.
+- No borra físicamente archivos (D-28).

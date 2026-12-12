@@ -31,3 +31,8 @@ decide, se marca **Resuelto** con la fecha y la decisión, y el código o el ADR
 | D-22 | ¿La firma de la evolución es solo el nombre escrito? | Carlos y la doctora | Sí: nombre de quien firma + `confirmed: true` + usuario autenticado + fecha del servidor. No hay firma digital con certificado | ADR-0009 |
 | D-23 | ¿Se puede firmar una evolución sin cita? | La doctora | Sí (urgencias o notas sueltas); con cita, la cita queda atendida | `RecordEvolution` |
 | D-24 | Plantillas de los documentos clínicos (membrete, formato de receta) | La doctora y Virgilio | La API guarda título y texto; el formato de impresión lo arma el frontend | Guía de pruebas, S4 |
+| D-25 | Quién sube, ve y borra imágenes | Carlos y la doctora | `admin`, `odontologo` y `recepcion` suben y ven (recepción suele recibir lo que exporta el equipo); solo `admin` borra, con motivo | `imaging/api/router.py` |
+| D-26 | Tipos de imagen del catálogo | La doctora | Periapical, bitewing, panorámica, cefalométrica, oclusal, tomografía, foto intraoral, foto extraoral y otro | `ImageKind` en `imaging/domain/entities.py` |
+| D-27 | Tamaño máximo y formatos | Carlos | 20 MB (`MAX_UPLOAD_MB`); JPEG, PNG, WebP, TIFF y DICOM. PDF no | ADR-0010 |
+| D-28 | ¿Borrar también el archivo cuando se borra una imagen? | La doctora | No: borrado lógico; el archivo se conserva como historia clínica | ADR-0010 |
+| D-29 | Variables de Supabase Storage en Render | Carlos | `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` (y opcionales `STORAGE_BUCKET`, `MAX_UPLOAD_MB`). Sin ellas la API arranca y las imágenes responden 503 | `deploy/env/.env.cloud.example` |

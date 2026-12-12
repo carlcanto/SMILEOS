@@ -13,6 +13,10 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID, uuid4
 
+from app.shared.dental import ALL_TEETH, PERMANENT_TEETH, PRIMARY_TEETH
+
+__all__ = ["ALL_TEETH", "PERMANENT_TEETH", "PRIMARY_TEETH"]
+
 
 @dataclass
 class Procedure:
@@ -149,10 +153,3 @@ class ChartVersion:
     recorded_at: datetime
     notes: str | None = None
     id: UUID = field(default_factory=uuid4)
-
-
-# --- dientes (notación FDI) ---------------------------------------------------------------------
-
-PERMANENT_TEETH = frozenset(q * 10 + n for q in (1, 2, 3, 4) for n in range(1, 9))
-PRIMARY_TEETH = frozenset(q * 10 + n for q in (5, 6, 7, 8) for n in range(1, 6))
-ALL_TEETH = PERMANENT_TEETH | PRIMARY_TEETH
