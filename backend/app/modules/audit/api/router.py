@@ -64,7 +64,7 @@ def decode_cursor(cursor: str) -> tuple[datetime, UUID]:
 Code = Annotated[str | None, Query(max_length=64, pattern=r"^[a-z0-9_]+$")]
 
 
-@router.get("/audit-log")
+@router.get("/audit-log", summary="Consultar la bitácora de auditoría")
 async def list_audit_log(
     user: AdminUser,
     session: SessionDep,

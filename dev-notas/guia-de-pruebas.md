@@ -1360,3 +1360,22 @@ como el resto; el código sigue siendo `http_404` o `http_405`.
 
 1. `curl -s http://127.0.0.1:8000/api/v1/no-existe`.
 2. Esperado: código `http_404` y el mensaje "La dirección pedida no existe."
+
+## Documentación interactiva en español
+
+### Qué cambió
+
+En `/docs` cada operación tenía como título el nombre de su función en inglés ("Search
+Patients") y algunos grupos también estaban en inglés (`auth`, `users`, `patients`, `system`).
+Ahora las 100 operaciones tienen un resumen corto en español ("Buscar pacientes") y todos los
+grupos están en español (`sesion`, `usuarios`, `directorio`, `pacientes`, `sistema`). Las rutas,
+los permisos y las respuestas no cambiaron. `backend/tests/test_openapi.py` falla si se agrega
+una operación sin resumen en español.
+
+### Qué probar
+
+1. Abrir `http://127.0.0.1:8001/docs` con Docker local (nginx no publica `/docs`) o
+   `http://127.0.0.1:8000/docs` con `uvicorn`.
+2. **Se espera:** cada operación muestra un resumen en español y los grupos están en español.
+3. Usar "Try it out" en `POST /api/v1/auth/login` con un usuario real. **Se espera:** responde
+   igual que antes (200 con los tokens).

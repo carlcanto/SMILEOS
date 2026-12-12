@@ -39,13 +39,13 @@ from app.shared.schemas import Page
 
 router = APIRouter(prefix="/api/v1")
 
-auth = APIRouter(prefix="/auth", tags=["auth"])
-users = APIRouter(prefix="/users", tags=["users"])
-roles = APIRouter(prefix="/roles", tags=["users"])
-directory = APIRouter(prefix="/directory", tags=["directory"])
+auth = APIRouter(prefix="/auth", tags=["sesion"])
+users = APIRouter(prefix="/users", tags=["usuarios"])
+roles = APIRouter(prefix="/roles", tags=["usuarios"])
+directory = APIRouter(prefix="/directory", tags=["directorio"])
 
 
-@auth.post("/login")
+@auth.post("/login", summary="Iniciar sesión")
 async def login(
     body: LoginRequest, session: SessionDep, runtime: RuntimeDep, ctx: ContextDep
 ) -> TokenResponse:
@@ -53,7 +53,7 @@ async def login(
     return TokenResponse.from_session(result)
 
 
-@auth.post("/refresh")
+@auth.post("/refresh", summary="Renovar la sesión")
 async def refresh(
     body: RefreshRequest, session: SessionDep, runtime: RuntimeDep, ctx: ContextDep
 ) -> TokenResponse:
@@ -61,7 +61,7 @@ async def refresh(
     return TokenResponse.from_session(result)
 
 
-@auth.post("/logout", status_code=204)
+@auth.post("/logout", summary="Cerrar sesión", status_code=204)
 async def logout(
     body: RefreshRequest,
     user: CurrentUser,
@@ -73,12 +73,12 @@ async def logout(
     return Response(status_code=204)
 
 
-@auth.get("/me")
+@auth.get("/me", summary="Consultar el usuario de la sesión")
 async def me(user: CurrentUser) -> UserOut:
     return UserOut.from_user(user)
 
 
-@auth.post("/change-password", status_code=204)
+@auth.post("/change-password", summary="Cambiar la contraseña propia", status_code=204)
 async def change_password(
     body: ChangePasswordRequest,
     user: CurrentUser,
@@ -92,7 +92,7 @@ async def change_password(
     return Response(status_code=204)
 
 
-@users.get("")
+@users.get("", summary="Listar usuarios")
 async def list_users(
     _: AdminUser,
     session: SessionDep,
@@ -111,7 +111,7 @@ async def list_users(
     )
 
 
-@users.post("", status_code=201)
+@users.post("", summary="Crear un usuario", status_code=201)
 async def create_user(
     body: CreateUserRequest,
     admin: AdminUser,
@@ -131,7 +131,7 @@ async def create_user(
     return UserOut.from_user(user)
 
 
-@users.patch("/{user_id}")
+@users.patch("/{user_id}", summary="Editar un usuario")
 async def update_user(
     user_id: UUID,
     body: UpdateUserRequest,
@@ -151,7 +151,7 @@ async def update_user(
     return UserOut.from_user(user)
 
 
-@users.post("/{user_id}/deactivate")
+@users.post("/{user_id}/deactivate", summary="Desactivar un usuario")
 async def deactivate_user(
     user_id: UUID, admin: AdminUser, session: SessionDep, runtime: RuntimeDep, ctx: ContextDep
 ) -> UserOut:
@@ -161,7 +161,7 @@ async def deactivate_user(
     return UserOut.from_user(user)
 
 
-@users.post("/{user_id}/activate")
+@users.post("/{user_id}/activate", summary="Activar un usuario")
 async def activate_user(
     user_id: UUID, admin: AdminUser, session: SessionDep, runtime: RuntimeDep, ctx: ContextDep
 ) -> UserOut:
@@ -171,7 +171,11 @@ async def activate_user(
     return UserOut.from_user(user)
 
 
-@users.post("/{user_id}/reset-password", status_code=204)
+@users.post(
+    "/{user_id}/reset-password",
+    summary="Asignar una contraseña nueva a un usuario",
+    status_code=204,
+)
 async def reset_password(
     user_id: UUID,
     body: ResetPasswordRequest,
@@ -184,7 +188,9 @@ async def reset_password(
     return Response(status_code=204)
 
 
-@users.post("/{user_id}/unlock", status_code=204)
+@users.post(
+    "/{user_id}/unlock", summary="Desbloquear el inicio de sesión de un usuario", status_code=204
+)
 async def unlock_login(
     user_id: UUID, admin: AdminUser, session: SessionDep, runtime: RuntimeDep, ctx: ContextDep
 ) -> Response:
@@ -192,12 +198,12 @@ async def unlock_login(
     return Response(status_code=204)
 
 
-@roles.get("")
+@roles.get("", summary="Listar roles")
 async def list_roles(_: AdminUser) -> list[RoleOut]:
     return [RoleOut(code=role, description=ROLE_DESCRIPTIONS[role]) for role in Role]
 
 
-@directory.get("/dentists")
+@directory.get("/dentists", summary="Listar odontólogos activos")
 async def list_dentists(_: CurrentUser, session: SessionDep) -> list[DentistOut]:
     """Directorio activo de odontólogos para asignar citas a cualquier usuario autenticado."""
     listing = make_list_users(session)

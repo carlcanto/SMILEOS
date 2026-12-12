@@ -49,7 +49,7 @@ PeriodDep = Annotated[ReportPeriod, Depends(get_period)]
 QueriesDep = Annotated[ReportQueries, Depends(get_queries)]
 
 
-@router.get("/appointments")
+@router.get("/appointments", summary="Reporte de citas")
 async def appointments_report(
     _: DentistOrAdmin,
     period: PeriodDep,
@@ -61,13 +61,13 @@ async def appointments_report(
     return AppointmentsReportOut.build(await queries.appointments(period, dentist_id))
 
 
-@router.get("/income")
+@router.get("/income", summary="Reporte de ingresos")
 async def income_report(_: AdminUser, period: PeriodDep, queries: QueriesDep) -> IncomeReportOut:
     """Lo cobrado en el periodo (sin anulados), por forma de pago y por día."""
     return IncomeReportOut.build(await queries.income(period))
 
 
-@router.get("/patients")
+@router.get("/patients", summary="Reporte de pacientes")
 async def patients_report(
     _: DentistOrAdmin, period: PeriodDep, queries: QueriesDep
 ) -> PatientsReportOut:

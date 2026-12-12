@@ -55,7 +55,7 @@ def get_finance(request: Request, session: SessionDep) -> Finance:
 FinanceDep = Annotated[Finance, Depends(get_finance)]
 
 
-@router.post("/payments", status_code=201)
+@router.post("/payments", summary="Registrar un pago", status_code=201)
 async def register_payment(
     body: PaymentIn,
     key: IdempotencyKey,
@@ -87,7 +87,7 @@ async def register_payment(
     return PaymentOut.build(result.payment)
 
 
-@router.get("/payments")
+@router.get("/payments", summary="Listar pagos")
 async def list_payments(
     _: ClinicalStaff,
     finance: FinanceDep,
@@ -103,7 +103,7 @@ async def list_payments(
     return [PaymentOut.build(p) for p in payments]
 
 
-@router.get("/patients/{patient_id}/payments")
+@router.get("/patients/{patient_id}/payments", summary="Listar los pagos de un paciente")
 async def list_patient_payments(
     patient_id: UUID, _: ClinicalStaff, finance: FinanceDep, include_voided: bool = True
 ) -> list[PaymentOut]:
@@ -111,18 +111,20 @@ async def list_patient_payments(
     return [PaymentOut.build(p) for p in payments]
 
 
-@router.get("/patients/{patient_id}/account")
+@router.get(
+    "/patients/{patient_id}/account", summary="Consultar el estado de cuenta de un paciente"
+)
 async def patient_account(patient_id: UUID, _: ClinicalStaff, finance: FinanceDep) -> AccountOut:
     """Realizado del plan de tratamiento frente a lo pagado (D-33)."""
     return AccountOut.build(await finance.account().execute(patient_id))
 
 
-@router.get("/payments/{payment_id}")
+@router.get("/payments/{payment_id}", summary="Consultar un pago")
 async def get_payment(payment_id: UUID, _: ClinicalStaff, finance: FinanceDep) -> PaymentOut:
     return PaymentOut.build(await finance.get().execute(payment_id))
 
 
-@router.get("/payments/{payment_id}/receipt")
+@router.get("/payments/{payment_id}/receipt", summary="Descargar el comprobante de un pago")
 async def payment_receipt(payment_id: UUID, _: ClinicalStaff, finance: FinanceDep) -> Response:
     """Comprobante en PDF. Un cobro anulado sale marcado como ANULADO."""
     payment, pdf = await finance.receipt().execute(payment_id)
@@ -137,7 +139,7 @@ async def payment_receipt(payment_id: UUID, _: ClinicalStaff, finance: FinanceDe
     )
 
 
-@router.post("/payments/{payment_id}/void")
+@router.post("/payments/{payment_id}/void", summary="Anular un pago")
 async def void_payment(
     payment_id: UUID, body: VoidIn, user: AdminUser, finance: FinanceDep, ctx: ContextDep
 ) -> PaymentOut:
@@ -145,13 +147,13 @@ async def void_payment(
     return PaymentOut.build(await finance.void().execute(user.id, payment_id, body.reason, ctx))
 
 
-@router.get("/cash-closures/preview")
+@router.get("/cash-closures/preview", summary="Ver el cierre de caja antes de registrarlo")
 async def preview_closure(_: FrontDesk, finance: FinanceDep) -> TotalsOut:
     """Totales de los cobros que entrarían al cierre si se cerrara ahora."""
     return TotalsOut.build(await finance.preview().execute())
 
 
-@router.post("/cash-closures", status_code=201)
+@router.post("/cash-closures", summary="Registrar un cierre de caja", status_code=201)
 async def close_cash(
     body: CloseCashIn, user: FrontDesk, finance: FinanceDep, ctx: ContextDep
 ) -> ClosureOut:
@@ -160,7 +162,7 @@ async def close_cash(
     return ClosureOut.from_closure(closure)
 
 
-@router.get("/cash-closures")
+@router.get("/cash-closures", summary="Listar cierres de caja")
 async def list_closures(
     _: FrontDesk,
     finance: FinanceDep,
@@ -172,7 +174,7 @@ async def list_closures(
     ]
 
 
-@router.get("/cash-closures/{closure_id}")
+@router.get("/cash-closures/{closure_id}", summary="Consultar un cierre de caja")
 async def get_closure(closure_id: UUID, _: FrontDesk, finance: FinanceDep) -> ClosureOut:
     closure, payments = await finance.closure().execute(closure_id)
     return ClosureOut.from_closure(closure, payments)

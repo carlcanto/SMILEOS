@@ -11,17 +11,21 @@ from app.shared.config import Settings
 
 logger = logging.getLogger("app.health")
 
-router = APIRouter(tags=["system"])
+router = APIRouter(tags=["sistema"])
 
 READY_TIMEOUT_SECONDS = 3.0
 
 
-@router.get("/health")
+@router.get("/health", summary="Comprobar que el servicio responde")
 async def live() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@router.get("/health/ready", response_model=None)
+@router.get(
+    "/health/ready",
+    summary="Comprobar que el servicio y la base de datos están listos",
+    response_model=None,
+)
 async def ready(request: Request) -> dict[str, str] | JSONResponse:
     settings: Settings = request.app.state.settings
     try:

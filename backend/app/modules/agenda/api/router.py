@@ -47,7 +47,7 @@ router = APIRouter(prefix="/api/v1/agenda", tags=["agenda"])
 # ---------------------------------------------------------------- consultorios
 
 
-@router.get("/rooms")
+@router.get("/rooms", summary="Listar consultorios")
 async def list_rooms(
     _: ClinicalStaff, session: SessionDep, include_inactive: bool = False
 ) -> list[RoomOut]:
@@ -55,7 +55,7 @@ async def list_rooms(
     return [RoomOut.from_room(r) for r in rooms]
 
 
-@router.post("/rooms", status_code=201)
+@router.post("/rooms", summary="Crear un consultorio", status_code=201)
 async def create_room(
     body: RoomIn, admin: AdminUser, session: SessionDep, ctx: ContextDep
 ) -> RoomOut:
@@ -63,7 +63,7 @@ async def create_room(
     return RoomOut.from_room(room)
 
 
-@router.patch("/rooms/{room_id}")
+@router.patch("/rooms/{room_id}", summary="Editar un consultorio")
 async def update_room(
     room_id: UUID, body: RoomPatch, admin: AdminUser, session: SessionDep, ctx: ContextDep
 ) -> RoomOut:
@@ -76,13 +76,13 @@ async def update_room(
 # ---------------------------------------------------------------- horarios
 
 
-@router.get("/dentists/{dentist_id}/schedule")
+@router.get("/dentists/{dentist_id}/schedule", summary="Consultar el horario de un odontólogo")
 async def get_schedule(dentist_id: UUID, _: ClinicalStaff, session: SessionDep) -> ScheduleOut:
     blocks = await make_get_schedule(session).execute(dentist_id)
     return ScheduleOut.build(dentist_id, blocks)
 
 
-@router.put("/dentists/{dentist_id}/schedule")
+@router.put("/dentists/{dentist_id}/schedule", summary="Guardar el horario de un odontólogo")
 async def set_schedule(
     dentist_id: UUID,
     body: ScheduleIn,
@@ -97,7 +97,7 @@ async def set_schedule(
     return ScheduleOut.build(dentist_id, blocks)
 
 
-@router.get("/availability")
+@router.get("/availability", summary="Consultar horarios disponibles")
 async def availability(
     request: Request,
     _: ClinicalStaff,
@@ -123,7 +123,7 @@ async def availability(
 # ---------------------------------------------------------------- citas
 
 
-@router.get("/appointments")
+@router.get("/appointments", summary="Listar citas")
 async def list_appointments(
     _: ClinicalStaff,
     session: SessionDep,
@@ -140,7 +140,7 @@ async def list_appointments(
     return [AppointmentOut.from_view(v) for v in views]
 
 
-@router.post("/appointments", status_code=201)
+@router.post("/appointments", summary="Agendar una cita", status_code=201)
 async def create_appointment(
     body: CreateAppointmentRequest, user: ClinicalStaff, session: SessionDep, ctx: ContextDep
 ) -> AppointmentOut:
@@ -150,14 +150,14 @@ async def create_appointment(
     return AppointmentOut.from_view(view)
 
 
-@router.get("/appointments/{appointment_id}")
+@router.get("/appointments/{appointment_id}", summary="Consultar una cita")
 async def get_appointment(
     appointment_id: UUID, _: ClinicalStaff, session: SessionDep
 ) -> AppointmentOut:
     return AppointmentOut.from_view(await make_get_appointment(session).execute(appointment_id))
 
 
-@router.patch("/appointments/{appointment_id}")
+@router.patch("/appointments/{appointment_id}", summary="Editar una cita")
 async def update_appointment(
     appointment_id: UUID,
     body: UpdateAppointmentRequest,
@@ -171,7 +171,7 @@ async def update_appointment(
     return AppointmentOut.from_view(view)
 
 
-@router.post("/appointments/{appointment_id}/status")
+@router.post("/appointments/{appointment_id}/status", summary="Cambiar el estado de una cita")
 async def change_status(
     appointment_id: UUID,
     body: ChangeStatusRequest,
@@ -186,7 +186,9 @@ async def change_status(
     return AppointmentOut.from_view(view)
 
 
-@router.post("/appointments/{appointment_id}/reschedule", status_code=201)
+@router.post(
+    "/appointments/{appointment_id}/reschedule", summary="Reprogramar una cita", status_code=201
+)
 async def reschedule(
     appointment_id: UUID,
     body: RescheduleRequest,

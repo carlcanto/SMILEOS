@@ -33,7 +33,7 @@ def get_notifications(request: Request, session: SessionDep) -> Notifications:
 NotificationsDep = Annotated[Notifications, Depends(get_notifications)]
 
 
-@router.get("/alerts")
+@router.get("/alerts", summary="Listar alertas")
 async def list_alerts(
     request: Request,
     _: ClinicalStaff,
@@ -49,19 +49,19 @@ async def list_alerts(
     )
 
 
-@router.post("/alerts/{alert_id}/read", status_code=204)
+@router.post("/alerts/{alert_id}/read", summary="Marcar una alerta como leída", status_code=204)
 async def mark_alert_read(
     alert_id: UUID, user: ClinicalStaff, notifications: NotificationsDep
 ) -> None:
     await notifications.mark_read(alert_id, user.id)
 
 
-@router.post("/alerts/read-all")
+@router.post("/alerts/read-all", summary="Marcar todas las alertas como leídas")
 async def mark_all_read(user: ClinicalStaff, notifications: NotificationsDep) -> MarkedOut:
     return MarkedOut(marked=await notifications.mark_all_read(user.id))
 
 
-@router.get("/notifications")
+@router.get("/notifications", summary="Listar notificaciones enviadas")
 async def list_queue(
     _: AdminUser,
     notifications: NotificationsDep,
@@ -73,7 +73,7 @@ async def list_queue(
     return QueueOut(counts=counts, items=[OutboxOut.build(r) for r in records])
 
 
-@router.post("/notifications/{message_id}/retry")
+@router.post("/notifications/{message_id}/retry", summary="Reintentar una notificación")
 async def retry_message(
     message_id: UUID, user: AdminUser, notifications: NotificationsDep, ctx: ContextDep
 ) -> OutboxOut:
@@ -81,7 +81,7 @@ async def retry_message(
     return OutboxOut.build(await notifications.retry(message_id, user.id, ctx))
 
 
-@router.post("/notifications/test-email", status_code=202)
+@router.post("/notifications/test-email", summary="Enviar un correo de prueba", status_code=202)
 async def test_email(
     body: TestEmailIn, user: AdminUser, notifications: NotificationsDep, ctx: ContextDep
 ) -> QueuedOut:
