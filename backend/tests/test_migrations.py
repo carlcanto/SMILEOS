@@ -8,6 +8,7 @@ from sqlalchemy import text
 
 from app.modules.audit.infrastructure import orm as _audit_orm  # noqa: F401
 from app.modules.identity.infrastructure import orm as _identity_orm  # noqa: F401
+from app.modules.patients.infrastructure import orm as _patients_orm  # noqa: F401
 from app.shared.db import Base, create_engine
 from tests.conftest import TEST_DATABASE_URL, alembic_config, migrate, requires_database
 

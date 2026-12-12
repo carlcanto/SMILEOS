@@ -61,3 +61,6 @@ def require_roles(*roles: Role) -> Callable[[User], Awaitable[User]]:
 
 
 AdminUser = Annotated[User, Depends(require_roles(Role.ADMIN))]
+# Personal de la clínica que trabaja con pacientes. "soporte" no ve datos clínicos.
+ClinicalStaff = Annotated[User, Depends(require_roles(Role.ADMIN, Role.ODONTOLOGO, Role.RECEPCION))]
+DentistOrAdmin = Annotated[User, Depends(require_roles(Role.ADMIN, Role.ODONTOLOGO))]
