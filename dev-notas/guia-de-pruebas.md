@@ -711,7 +711,7 @@ sobre 5 unidades, salen cinco y la existencia queda en 0).
 
 - No exporta reportes a Excel o PDF; el frontend los presenta.
 - No descuenta insumos al atender una cita ni genera órdenes de compra (D-47).
-- No audita las lecturas de la ficha del paciente (D-06 sigue abierta).
+- No audita las lecturas de la ficha del paciente (D-06). Después se agregó como opción, apagada por defecto: ver "Registro de lecturas de la ficha" al final.
 
 ## S9 — Endurecimiento
 
@@ -895,3 +895,30 @@ paciente.
 1. No hay forma normal de provocar un 500 desde la web; la prueba es automática:
    `backend/tests/test_logging_privacy.py` provoca un duplicado, una restricción y una
    conversión inválida con un correo y un nombre, y verifica que no salen en el log.
+
+## Registro de lecturas de la ficha (opcional)
+
+**Rama:** `cc/feat-auditar-lecturas` · **Variable:** `AUDIT_READS` (por defecto `false`)
+
+### Qué cambió
+
+Con `AUDIT_READS=true`, cada vez que alguien abre la ficha de un paciente queda una fila
+`record_viewed` en la bitácora: quién, cuándo, desde qué IP, de qué paciente y qué parte
+(`patient`, `history`, `consents`, `plans`, `plan`, `evolutions`, `evolution`,
+`documents`, `document`, `odontogram`, `odontogram_history`, `periodontogram`,
+`periodontogram_history`, `images`, `image`, `image_content`). Nunca el contenido. Una
+lectura que falla (404, 403) no se registra. Apagado no cambia nada (D-06).
+
+### Qué probar
+
+1. Con `AUDIT_READS=true` en `deploy/.env` (y `docker compose up -d` de nuevo), abra la
+   ficha de un paciente, su odontograma y una imagen.
+2. Como admin, `GET /api/v1/audit-log?action=record_viewed&entity_type=patient&entity_id=<id>`.
+   **Espera:** una fila por cada lectura, con su nombre, la IP y `details` como
+   `{"resource": "odontogram"}` o `{"resource": "image_content", "record_id": "..."}`.
+3. Pida una ficha con un id inexistente: 404 y ninguna fila nueva.
+4. Con `AUDIT_READS=false` (por defecto) las mismas lecturas no dejan filas.
+
+### Pruebas automáticas
+
+`backend/tests/test_read_audit.py`.

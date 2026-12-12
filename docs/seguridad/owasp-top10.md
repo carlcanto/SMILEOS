@@ -112,6 +112,7 @@ Pendiente: no hay segundo factor (2FA) ni restablecimiento por correo
 | Logs en JSON con `request_id`, sin cuerpo ni parámetros de consulta | `shared/logging.py`, `main.py` |
 | Las trazas de errores inesperados no llevan valores: el engine oculta los parámetros SQL y se borran los valores que Postgres o asyncpg copian en sus mensajes (`Key (email)=(…)`, `Failing row contains (…)`, texto entre comillas) | `shared/db.py`, `shared/logging.py` |
 | Nuevos eventos S9: `login_locked`, `login_failed` con motivo `blocked`, `login_unlocked`, `password_reset` | `identity` |
+| Con `AUDIT_READS=true`, cada lectura de la ficha clínica queda en la bitácora (`record_viewed`: quién, cuándo, IP, paciente y parte vista; sin contenido). Apagado por defecto [POR CONFIRMAR, D-06] | `audit/api/reads.py` |
 
 Pendiente: nadie recibe un aviso cuando hay bloqueos repetidos; se ven en la bitácora
 [POR CONFIRMAR, D-58].

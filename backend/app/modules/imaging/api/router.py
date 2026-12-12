@@ -11,6 +11,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile
 
+from app.modules.audit.api.reads import ReadAuditDep
 from app.modules.identity.api.dependencies import AdminUser, ClinicalStaff, ContextDep, SessionDep
 from app.modules.imaging.api.schemas import DeleteImageIn, ImageOut, ImagePatch
 from app.modules.imaging.application.use_cases import UploadInput
@@ -72,16 +73,22 @@ async def list_images(
     patient_id: UUID,
     _: ClinicalStaff,
     imaging: ImagingDep,
+    audit: ReadAuditDep,
     kind: ImageKind | None = None,
     include_deleted: bool = False,
 ) -> list[ImageOut]:
     images = await imaging.list().execute(patient_id, kind=kind, include_deleted=include_deleted)
+    await audit(patient_id, "images")
     return [ImageOut.build(i) for i in images]
 
 
 @router.get("/images/{image_id}")
-async def get_image(image_id: UUID, _: ClinicalStaff, imaging: ImagingDep) -> ImageOut:
-    return ImageOut.build(await imaging.get().execute(image_id))
+async def get_image(
+    image_id: UUID, _: ClinicalStaff, imaging: ImagingDep, audit: ReadAuditDep
+) -> ImageOut:
+    image = await imaging.get().execute(image_id)
+    await audit(image.patient_id, "image", image_id)
+    return ImageOut.build(image)
 
 
 @router.get(
@@ -89,9 +96,12 @@ async def get_image(image_id: UUID, _: ClinicalStaff, imaging: ImagingDep) -> Im
     response_class=Response,
     responses={200: {"content": {"image/jpeg": {}, "application/dicom": {}}}},
 )
-async def image_content(image_id: UUID, _: ClinicalStaff, imaging: ImagingDep) -> Response:
+async def image_content(
+    image_id: UUID, _: ClinicalStaff, imaging: ImagingDep, audit: ReadAuditDep
+) -> Response:
     """El archivo, solo con sesión iniciada. No se guarda en cachés compartidas."""
     image, content = await imaging.content().execute(image_id)
+    await audit(image.patient_id, "image_content", image_id)
     disposition = "attachment" if image.content_type == "application/dicom" else "inline"
     return Response(
         content=content,

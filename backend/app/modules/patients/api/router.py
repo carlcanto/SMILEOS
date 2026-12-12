@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, Response
 
+from app.modules.audit.api.reads import ReadAuditDep
 from app.modules.identity.api.dependencies import (
     AdminUser,
     ClinicalStaff,
@@ -81,12 +82,13 @@ async def register_patient(
 
 @router.get("/{patient_id}")
 async def get_patient(
-    patient_id: UUID, user: ClinicalStaff, session: SessionDep
+    patient_id: UUID, user: ClinicalStaff, session: SessionDep, audit: ReadAuditDep
 ) -> PatientDetailOut:
     """Ficha completa. Un administrador también ve las fichas borradas."""
     detail = await make_get_patient(session).execute(
         patient_id, include_deleted=Role.ADMIN in user.roles
     )
+    await audit(patient_id, "patient")
     return PatientDetailOut.from_detail(detail, _clock.now().date())
 
 
@@ -121,8 +123,11 @@ async def restore_patient(
 
 
 @router.get("/{patient_id}/history")
-async def get_history(patient_id: UUID, _: ClinicalStaff, session: SessionDep) -> HistoryOut | None:
+async def get_history(
+    patient_id: UUID, _: ClinicalStaff, session: SessionDep, audit: ReadAuditDep
+) -> HistoryOut | None:
     detail = await make_get_patient(session).execute(patient_id)
+    await audit(patient_id, "history")
     return HistoryOut.from_history(detail.history) if detail.history else None
 
 
@@ -137,8 +142,11 @@ async def update_history(
 
 
 @router.get("/{patient_id}/consents")
-async def list_consents(patient_id: UUID, _: ClinicalStaff, session: SessionDep) -> ConsentsOut:
+async def list_consents(
+    patient_id: UUID, _: ClinicalStaff, session: SessionDep, audit: ReadAuditDep
+) -> ConsentsOut:
     detail = await make_get_patient(session).execute(patient_id)
+    await audit(patient_id, "consents")
     return ConsentsOut.from_consents(detail.consents)
 
 
