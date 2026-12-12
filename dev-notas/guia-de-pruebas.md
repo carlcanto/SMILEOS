@@ -1023,8 +1023,9 @@ dan una sola sesión, cuatro rechazos y la alarma de reuso.
 
 Un script que hace contra la API local los pasos principales de esta guía y marca cada uno
 como bien o falla: usuarios, paciente y búsqueda, cita y choque de horario, disponibilidad,
-odontograma y su permiso, cobro con doble clic, comprobante PDF, anulación, reporte,
-bitácora, rotación y reuso del refresco, bloqueo y desbloqueo. Crea sus propios datos con
+odontograma y su permiso, evolución firmada, subida y descarga de una imagen, cobro con doble
+clic, comprobante PDF, anulación, alertas, alta y salida de inventario, reporte, bitácora,
+rotación y reuso del refresco, bloqueo y desbloqueo. Crea sus propios datos con
 nombres únicos (correos `@recorrido.local`, paciente "José Recorrido …") y anula el cobro
 que hace; no cierra la caja ni toca lo que ya exista. Solo acepta direcciones locales.
 
@@ -1036,8 +1037,8 @@ que hace; no cierra la caja ni toca lo que ya exista. Solo acepta direcciones lo
    ADMIN_PASSWORD='<contraseña del admin>' uv run python scripts/recorrido.py --email <correo del admin>
    ```
 
-   **Espera:** "25 de 25 pasos bien" y código de salida 0. Si un paso falla, muestra la
-   respuesta de la API. Probado aquí dos veces seguidas sobre una base limpia.
+   **Espera:** "31 de 31 pasos bien" y código de salida 0. Si un paso falla, muestra la
+   respuesta de la API. Probado aquí sobre una base limpia.
 2. Va directo a la API (`http://127.0.0.1:8001`), no por nginx: el límite de nginx de 10
    inicios de sesión por minuto cortaría el recorrido. Si se corre dos veces en menos de
    un minuto no pasa nada, porque cada corrida usa usuarios nuevos.
@@ -1167,7 +1168,7 @@ del `.env` se generan en cada corrida y no se guardan.
 ### Qué probar
 
 1. En GitHub, *Actions*, abrir una corrida de `cc/dev`. **Espera:** el paso `stack` en verde,
-   con "Resultado: 12 correctas, 0 con falla" en la verificación y "25 de 25 pasos bien" en el
+   con "Resultado: 12 correctas, 0 con falla" en la verificación y "31 de 31 pasos bien" en el
    recorrido.
 2. En tu máquina, los mismos comandos del paso (sección "Antes de probar") dan el mismo
    resultado.
