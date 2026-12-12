@@ -6,11 +6,14 @@ El mismo código corre en el perfil ``local`` (clínica) y en el perfil ``cloud`
 
 from functools import lru_cache
 from typing import Annotated, Literal, Self
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
+
+from app.shared.clinic_time import DEFAULT_CLINIC_TIMEZONE
 
 SUPABASE_HOST_SUFFIXES = (".supabase.com", ".supabase.co")
 ASYNCPG_PREFIX = "postgresql+asyncpg://"
@@ -98,7 +101,7 @@ class Settings(BaseSettings):
     smtp_ssl: bool = False
     smtp_timeout_seconds: float = 15.0
     # Zona horaria de la clínica: define qué es "un día" en la agenda y su horario.
-    clinic_timezone: str = "America/Panama"
+    clinic_timezone: str = DEFAULT_CLINIC_TIMEZONE
     # Encabezado de los comprobantes de pago [POR CONFIRMAR, D-30].
     clinic_name: str = "Clínica dental"
     clinic_tax_id: str | None = None
@@ -154,6 +157,17 @@ class Settings(BaseSettings):
     def jwt_secret_is_long_enough(cls, value: str) -> str:
         if len(value) < 32:
             raise ValueError("JWT_SECRET debe tener al menos 32 caracteres")
+        return value
+
+    @field_validator("clinic_timezone")
+    @classmethod
+    def clinic_timezone_exists(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ValueError(
+                "CLINIC_TIMEZONE debe ser una zona horaria válida, como America/Panama"
+            ) from None
         return value
 
     @field_validator("database_url")

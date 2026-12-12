@@ -6,8 +6,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.modules.identity.domain.entities import Role
+from app.modules.patients import composition as patients_composition
+from app.modules.patients.api import router as patients_router
 from app.modules.patients.domain.entities import age_on, normalize_search_text
 from tests.conftest import UserFactory, bearer, login, requires_database, run_sql
+from tests.test_clinic_time import NightClock
 
 API = "/api/v1/patients"
 
@@ -212,6 +215,27 @@ def test_validaciones_del_alta_no_devuelven_el_valor(
     assert error["code"] == "validation_error"
     assert any(where in detail["loc"] for detail in error["details"])
     assert "input" not in str(error["details"])
+
+
+@requires_database
+def test_de_noche_la_fecha_es_la_de_la_clinica(
+    client: TestClient, make_user: UserFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A las 9 de la noche en Panamá ya es mañana en UTC: el consentimiento se fecha hoy y
+    una fecha de nacimiento de mañana sigue siendo futura."""
+    headers = staff(client, make_user)
+    monkeypatch.setattr(patients_composition, "_CLOCK", NightClock())
+    monkeypatch.setattr(patients_router, "_clock", NightClock())
+    created = client.post(
+        API,
+        json=patient_body(consents=[{"consent_type": "datos", "accepted": True}]),
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["consents"]["history"][0]["accepted_on"] == "2026-12-11"
+    future = client.post(API, json=patient_body(birth_date="2026-12-12"), headers=headers)
+    assert future.status_code == 422
+    assert future.json()["error"]["code"] == "invalid_birth_date"
 
 
 @requires_database

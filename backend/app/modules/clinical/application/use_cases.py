@@ -34,6 +34,7 @@ from app.modules.clinical.domain.entities import (
     Procedure,
     TreatmentPlan,
 )
+from app.shared.clinic_time import clinic_date
 from app.shared.domain import DomainError, RequestContext
 from app.shared.ports import Clock, UnitOfWork
 
@@ -83,7 +84,7 @@ class _ClinicalUseCase:
         )
 
     def _today(self) -> date:
-        return self._d.clock.now().date()
+        return clinic_date(self._d.clock.now())
 
 
 # ---------------------------------------------------------------- catálogo

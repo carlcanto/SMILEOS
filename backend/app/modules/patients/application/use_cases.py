@@ -25,6 +25,7 @@ from app.modules.patients.domain.entities import (
     Patient,
     PatientStatus,
 )
+from app.shared.clinic_time import clinic_date
 from app.shared.domain import DomainError, RequestContext
 from app.shared.ports import Clock, UnitOfWork
 
@@ -110,8 +111,9 @@ class _Base:
         now = self._clock.now()
         saved: list[Consent] = []
         for item in items:
-            accepted_on = item.accepted_on or now.date()
-            if accepted_on > now.date():
+            today = clinic_date(now)
+            accepted_on = item.accepted_on or today
+            if accepted_on > today:
                 raise DomainError(
                     "invalid_consent_date", "La fecha del consentimiento no puede ser futura."
                 )
@@ -147,7 +149,7 @@ class RegisterPatient(_Base):
         ctx: RequestContext,
     ) -> PatientDetail:
         now = self._clock.now()
-        _validate_birth_date(data["birth_date"], now.date())
+        _validate_birth_date(data["birth_date"], clinic_date(now))
         patient = Patient(id=uuid4(), created_at=now, registered_by=actor_id, **data)
         await self._patients.add(patient)
         saved_history: MedicalHistory | None = None
@@ -219,7 +221,7 @@ class UpdatePatient(_Base):
             return patient
         updated = replace(patient, **{name: changes[name] for name in changed})
         if "birth_date" in changed:
-            _validate_birth_date(updated.birth_date, self._clock.now().date())
+            _validate_birth_date(updated.birth_date, clinic_date(self._clock.now()))
         for name in ("cedula", "first_name", "last_name", "birth_date"):
             if getattr(updated, name) in (None, ""):
                 raise DomainError("required_field", f"El campo {name} es obligatorio.")

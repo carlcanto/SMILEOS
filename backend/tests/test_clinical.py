@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy.exc import DBAPIError
 
+from app.modules.clinical import composition as clinical_composition
 from app.modules.clinical.api.charts import (
     OdontogramData,
     PeriodontogramData,
@@ -28,6 +29,7 @@ from tests.conftest import (
     requires_database,
     run_sql,
 )
+from tests.test_clinic_time import NightClock
 
 API = "/api/v1/clinical"
 PANAMA = timezone(timedelta(hours=-5))
@@ -257,6 +259,20 @@ def test_catalogo_de_procedimientos(clinic: Clinic) -> None:
     )
     assert missing.status_code == 404 and error_code(missing) == "procedure_not_found"
     assert len(audit("procedure_updated")) == 1
+
+
+@requires_database
+def test_de_noche_la_fase_terminada_lleva_la_fecha_de_la_clinica(
+    clinic: Clinic, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(clinical_composition, "_CLOCK", NightClock())
+    body = {
+        "title": "Control",
+        "items": [{"phase": "Fase 1", "description": "Profilaxis", "status": "completado"}],
+    }
+    created = clinic.post(f"/patients/{clinic.patient_id}/plans", body)
+    assert created.status_code == 201, created.text
+    assert created.json()["items"][0]["end_date"] == "2026-12-11"
 
 
 @requires_database
