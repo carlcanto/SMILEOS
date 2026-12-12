@@ -109,8 +109,8 @@ Las decisiones nuevas de esta revisión son D-63 (cuánto crece la bitácora), D
 (citas de un paciente borrado), D-65 (citas de un odontólogo desactivado), D-66 (mensaje
 de la web con la base caída), D-67 (tamaño máximo de una petición), D-68 (tiempos de
 espera con la base), D-69 (cómo se compara una cédula), D-70 (mayúsculas en consultorios
-y procedimientos) y D-71 (las referencias "D-xx" que quedarían en `main` sin este archivo),
-en `dev-notas/decisiones-abiertas.md`.
+y procedimientos), D-71 (las referencias "D-xx" que quedarían en `main` sin este archivo)
+y D-72 (nombres con letras no latinas en el comprobante), en `dev-notas/decisiones-abiertas.md`.
 
 ## Etiquetas de prueba
 
