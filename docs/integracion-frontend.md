@@ -113,7 +113,7 @@ Todas las respuestas de error tienen la forma `{"error": {"code", "message", "re
 | 403 | `forbidden` | La cuenta no tiene permiso; conviene ocultar la acción según `hasRole` |
 | 409 | por ejemplo `cedula_already_exists`, `dentist_busy`, `room_busy`, `concurrent_conflict` | El `message`; en `concurrent_conflict`, recargar los datos y reintentar |
 | 413 | `payload_too_large`, `file_too_large` | El archivo o el cuerpo es demasiado grande |
-| 422 | `validation_error` | Trae `details` con `loc` (el campo) y `msg`; nunca repite el valor enviado |
+| 422 | `validation_error`, `required_field`, `invalid_period` | `validation_error` trae `details` con `loc` (el campo, por ejemplo `["body", "first_name"]`), `type` y `msg` en español, que se puede mostrar junto al campo; nunca repite el valor enviado |
 | 429 | `too_many_attempts` | Esperar antes de reintentar (inicio de sesión y cambio de contraseña) |
 | 503 | `database_unavailable`, `storage_unavailable` | El servicio no está disponible por el momento; reintentar más tarde |
 
