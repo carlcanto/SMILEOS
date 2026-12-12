@@ -27,6 +27,7 @@ from app.modules.notifications.composition import make_processor
 from app.modules.patients.api.router import router as patients_router
 from app.modules.reports.api.router import router as reports_router
 from app.shared import health, public_config
+from app.shared.body_limit import BodySizeLimitMiddleware
 from app.shared.config import Settings, get_settings
 from app.shared.db import create_engine, create_session_factory
 from app.shared.domain import DomainError
@@ -86,6 +87,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url="/docs" if docs else None,
         redoc_url="/redoc" if docs else None,
         openapi_url="/openapi.json" if docs else None,
+    )
+
+    # Antes que request_context en el código, así queda por dentro: el 413 lleva el id de
+    # la petición, las cabeceras de seguridad y su línea en el log de acceso.
+    app.add_middleware(
+        BodySizeLimitMiddleware, max_upload_bytes=settings.max_upload_mb * 1024 * 1024
     )
 
     @app.middleware("http")
