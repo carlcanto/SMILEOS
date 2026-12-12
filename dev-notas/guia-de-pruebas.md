@@ -817,3 +817,21 @@ con la versión del servidor).
    sin "skipped", y el job `dependencias` está en verde.
 2. En el paso "Vulnerabilidades conocidas en las dependencias del frontend" se ven las 6
    que hay hoy (1 crítica en `quasar`). No bloquea; es para Virgilio.
+## nginx responde el bloqueo de login en JSON
+
+**Rama:** `cc/feat-nginx-429-json`
+
+### Qué cambió
+
+Cuando nginx corta por más de 10 intentos por minuto, responde 429 con el mismo formato
+de error de la API (`too_many_attempts`, "Demasiados intentos desde este equipo. Intente
+de nuevo en un minuto.") y `Retry-After: 60`, en vez de una página HTML.
+
+### Qué probar
+
+1. Más de 20 intentos seguidos de login en menos de un minuto por `http://localhost`.
+   **Espera:** desde el intento 11 aproximadamente, 429 con `Content-Type:
+   application/json`, ese cuerpo y las cabeceras de seguridad. Probado aquí con
+   `nginx -t` y 25 peticiones seguidas.
+2. La web hoy muestra "No se pudo iniciar sesión. Intente de nuevo." en ese caso; mostrar
+   el mensaje del bloqueo es decisión de Virgilio (D-61).
