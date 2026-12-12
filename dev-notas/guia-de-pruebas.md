@@ -1155,3 +1155,30 @@ del `.env` se generan en cada corrida y no se guardan.
    recorrido.
 2. En tu máquina, los mismos comandos del paso (sección "Antes de probar") dan el mismo
    resultado.
+
+## Base de datos caída
+
+### Qué cambió
+
+Con la base de datos apagada o reiniciándose, `/health/ready` ya respondía 503, pero el
+resto de la API respondía 500 "Error interno del servidor" y dejaba dos trazas completas en
+el log por cada petición. Ahora responde 503 con el código `database_unavailable`, el
+mensaje "La base de datos no responde. Intente de nuevo en unos segundos." y la cabecera
+`Retry-After: 5`. En el log queda un solo aviso (`database_unavailable`, con la ruta y el
+tipo de error, sin traza). Un error de otro origen, como un disco lleno, sigue siendo 500.
+Cuando la base vuelve, la API se recupera sola, sin reiniciarla. Cómo mostrarlo en la web
+queda en D-66.
+
+### Qué probar
+
+1. Con el stack local arriba e iniciada la sesión, detener la base:
+   `docker compose -f docker-compose.local.yml stop db`.
+2. `GET /api/v1/patients` con el token. **Espera:** 503, `database_unavailable` y
+   `Retry-After: 5`.
+3. `docker compose -f docker-compose.local.yml logs api`. **Espera:** una línea
+   `database_unavailable` por petición, sin "Traceback" ni "Exception in ASGI".
+4. `docker compose -f docker-compose.local.yml start db` y repetir el paso 2. **Espera:** 200.
+
+**Pruebas automáticas:** `test_base_caida_responde_503_sin_traza`,
+`test_base_que_se_apaga_o_pierde_la_conexion_es_503` y `test_error_de_disco_sigue_siendo_500`
+(en `test_errors.py`).
