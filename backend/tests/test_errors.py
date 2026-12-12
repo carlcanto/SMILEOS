@@ -49,9 +49,13 @@ def build_client(settings: Settings) -> TestClient:
 def test_404_usa_el_formato_unico(unreachable_settings: Settings) -> None:
     with build_client(unreachable_settings) as client:
         response = client.get("/no-existe")
+        wrong_method = client.delete("/health")
     body = response.json()
     assert response.status_code == 404
     assert body["error"]["code"] == "http_404"
+    assert body["error"]["message"] == "La dirección pedida no existe."
+    assert wrong_method.status_code == 405
+    assert wrong_method.json()["error"]["message"].startswith("Esa operación no está")
     assert body["error"]["request_id"] == response.headers["x-request-id"]
 
 

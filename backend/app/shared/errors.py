@@ -54,6 +54,13 @@ def is_database_unavailable(error: BaseException) -> bool:
 
 
 PAYLOAD_TOO_LARGE_MESSAGE = "La petición es demasiado grande."
+# Los errores HTTP de Starlette traen su texto en inglés ("Not Found"); la web muestra
+# ``error.message``, así que los más comunes se dan en español.
+HTTP_MESSAGES = {
+    404: "La dirección pedida no existe.",
+    405: "Esa operación no está disponible en esta dirección.",
+    413: PAYLOAD_TOO_LARGE_MESSAGE,
+}
 
 # Estado HTTP de cada código de error de negocio; un código desconocido es un 400.
 STATUS_BY_CODE: dict[str, int] = {
@@ -156,7 +163,8 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         code = "payload_too_large" if exc.status_code == 413 else f"http_{exc.status_code}"
-        return error_response(request, exc.status_code, code, str(exc.detail))
+        message = HTTP_MESSAGES.get(exc.status_code, str(exc.detail))
+        return error_response(request, exc.status_code, code, message)
 
     @app.exception_handler(DomainError)
     async def domain_error(request: Request, exc: DomainError) -> JSONResponse:
