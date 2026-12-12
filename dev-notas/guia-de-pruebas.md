@@ -22,7 +22,7 @@ La documentación interactiva queda en `http://127.0.0.1:8000/docs`: allí se pu
 local completo (`deploy/`), la API está detrás de nginx en `/api/v1`.
 
 Si ya tiene una base creada con lo que hay en `main` (migración `0003`, con usuarios), no hace
-falta empezar de cero: `uv run alembic upgrade head` la lleva a `0013`.
+falta empezar de cero: `uv run alembic upgrade head` la lleva a `0014`.
 **Espera:** los usuarios y sus roles siguen ahí, entran con la misma contraseña y los campos
 nuevos de usuario quedan vacíos.
 
@@ -803,7 +803,7 @@ sobre 5 unidades, salen cinco y la existencia queda en 0).
 9. `deploy/respaldos/respaldar.sh`. **Espera:** en `deploy/respaldos/archivos/` un
    `smileos-<fecha>.dump`, `imagenes-<fecha>.tar.gz` y `suma-<fecha>.sha256`.
 10. `deploy/respaldos/verificar-restauracion.sh deploy/respaldos/archivos/smileos-<fecha>.dump`.
-    **Espera:** "suma correcta", la versión de migración `0013`, todas las tablas y las
+    **Espera:** "suma correcta", la última versión de migración (`0014` hoy), todas las tablas y las
     filas por tabla; termina en "Restauración verificada" y borra la base temporal.
 11. Cambie un byte del `.dump` y verifique de nuevo: falla por la suma.
 12. Ensayo completo en una instalación de prueba (no en la de la clínica): cree un
@@ -1276,3 +1276,20 @@ espacios y en mayúsculas, al crear y al editar, y la repetida responde 409
 4. Esperado: 409 `cedula_already_exists`.
 5. Buscar `pe-12-345` en el listado.
 6. Esperado: aparece un solo paciente.
+
+## Consultorios y procedimientos sin duplicados por mayúsculas
+
+### Qué cambió
+
+Los nombres de consultorio y los códigos de procedimiento eran únicos solo si se escribían
+igual: "Sillón 1" y "sillón 1" podían existir a la vez. Ahora la base los compara sin
+distinguir mayúsculas, como ya hacía con los códigos de inventario. Es la migración
+`0014` (D-70).
+
+### Qué probar
+
+1. Correr las migraciones (`alembic upgrade head`).
+2. Como administrador, crear el consultorio `Sillón 1` y después `SILLÓN 1`.
+3. Esperado: el segundo responde 409 `room_name_exists`.
+4. Crear el procedimiento con código `D2391` y después `d2391`.
+5. Esperado: el segundo responde 409 `procedure_code_exists`.

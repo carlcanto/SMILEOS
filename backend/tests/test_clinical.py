@@ -239,8 +239,9 @@ def test_catalogo_de_procedimientos(clinic: Clinic) -> None:
     assert created.status_code == 201, created.text
     procedure = created.json()
     assert procedure["default_price"] == "45.00" and procedure["active"] is True
-    duplicate = clinic.post("/procedures", body, clinic.admin)
-    assert duplicate.status_code == 409 and error_code(duplicate) == "procedure_code_exists"
+    for code in ("D2391", "d2391"):
+        duplicate = clinic.post("/procedures", {**body, "code": code}, clinic.admin)
+        assert duplicate.status_code == 409 and error_code(duplicate) == "procedure_code_exists"
     url = f"{API}/procedures/{procedure['id']}"
     patched = clinic.client.patch(url, json={"active": False}, headers=clinic.admin)
     assert patched.json()["active"] is False

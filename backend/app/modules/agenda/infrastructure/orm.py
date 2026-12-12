@@ -35,10 +35,14 @@ UNIQUE_ROOM_NAME = "uq_rooms_name"
 
 class RoomRecord(Base):
     __tablename__ = "rooms"
-    __table_args__ = (CheckConstraint("length(trim(name)) > 0", name="name_not_blank"),)
+    __table_args__ = (
+        CheckConstraint("length(trim(name)) > 0", name="name_not_blank"),
+        # "Sillón 1" y "sillón 1" son el mismo consultorio.
+        Index(UNIQUE_ROOM_NAME, text("lower(name)"), unique=True),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    name: Mapped[str] = mapped_column(String(60), unique=True)
+    name: Mapped[str] = mapped_column(String(60))
     active: Mapped[bool] = mapped_column(server_default=text("true"), default=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("now()")
