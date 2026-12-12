@@ -78,6 +78,19 @@ def normalize_search_text(*parts: str | None) -> str:
     return " ".join(without_marks.lower().split())
 
 
+def compact_search_term(term: str) -> str:
+    """La palabra buscada sin guiones, puntos, apóstrofos ni otros signos.
+
+    Así "8123456" encuentra la cédula "8-123-456", "61234567" el teléfono "6123-4567" y
+    "o'neil" a "O’Neil". Debe quitar lo mismo que ``COMPACT_PATTERN`` en la base.
+    """
+    return "".join(ch for ch in term if not unicodedata.category(ch).startswith(("P", "Z", "Sk")))
+
+
+# Expresión regular de Postgres que quita los mismos signos del texto de búsqueda guardado.
+COMPACT_PATTERN = "[[:punct:][:space:]\u2018\u2019\u201a\u201c\u201d\u201e\u00b4\u2013\u2014]"
+
+
 def age_on(birth_date: date, today: date) -> int:
     years = today.year - birth_date.year
     if (today.month, today.day) < (birth_date.month, birth_date.day):

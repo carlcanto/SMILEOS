@@ -1,11 +1,13 @@
 from dataclasses import fields
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.modules.patients.domain.entities import (
+    COMPACT_PATTERN,
     HISTORY_FIELDS,
     Consent,
     ConsentType,
@@ -16,6 +18,7 @@ from app.modules.patients.domain.entities import (
     PatientStatus,
     PatientType,
     Sex,
+    compact_search_term,
     normalize_search_text,
 )
 from app.modules.patients.infrastructure.orm import (
@@ -103,10 +106,18 @@ class SqlPatientRepository:
         if status is not None:
             stmt = stmt.where(PatientRecord.status == status.value)
         # Cada palabra debe aparecer en la cédula, el nombre o un teléfono, en cualquier orden.
+        # También se compara sin guiones ni otros signos, para que "8123456" encuentre la
+        # cédula "8-123-456". Con el volumen de una clínica (D-59) no hace falta otro índice.
+        compact_text = func.regexp_replace(PatientRecord.search_text, COMPACT_PATTERN, "", "g")
         for term in normalize_search_text(query).split():
-            stmt = stmt.where(
-                PatientRecord.search_text.like(f"%{_escape_like(term)}%", escape="\\")
+            condition: ColumnElement[bool] = PatientRecord.search_text.like(
+                f"%{_escape_like(term)}%", escape="\\"
             )
+            compact = compact_search_term(term)
+            if compact:
+                pattern = f"%{_escape_like(compact)}%"
+                condition = or_(condition, compact_text.like(pattern, escape="\\"))
+            stmt = stmt.where(condition)
         total = await self._session.scalar(select(func.count()).select_from(stmt.subquery()))
         rows = await self._session.scalars(
             stmt.order_by(PatientRecord.last_name, PatientRecord.first_name, PatientRecord.id)

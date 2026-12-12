@@ -1482,3 +1482,22 @@ listados con periodo (agenda, cobros, cierres, bitácora y reportes).
 
 1. Pedir `GET /api/v1/inventory/movements?from=2026-12-12&to=2026-12-01`.
 2. **Se espera:** 422 `invalid_period` con "La fecha final no puede ser anterior a la inicial."
+
+## Búsqueda de pacientes sin guiones ni apóstrofos
+
+### Qué cambió
+
+La búsqueda de pacientes (`GET /api/v1/patients?q=…`) solo encontraba la cédula o el
+teléfono escritos con los mismos guiones que la ficha. Ahora cada palabra también se compara
+sin guiones, puntos, espacios ni apóstrofos: "8123456" encuentra la cédula "8-123-456",
+"61234567" el teléfono "6123-4567" y "o'neil" a "O’Neil" (apóstrofo tipográfico). Lo que ya
+se encontraba se sigue encontrando. Sirve también para fichas viejas guardadas con espacios
+en la cédula (D-69). No hay migración: la comparación se hace en la consulta.
+
+### Qué probar
+
+1. Crear un paciente con cédula `8-777-12`, teléfono `6123-4567` y apellido `O’Neil`.
+2. Buscar `877712`, `61234567` y `o'neil`.
+3. **Se espera:** en los tres casos aparece ese paciente.
+4. Buscar `8-777-12`.
+5. **Se espera:** también aparece, como antes.

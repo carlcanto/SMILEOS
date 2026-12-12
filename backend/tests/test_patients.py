@@ -10,7 +10,11 @@ from app.modules.identity.domain.entities import Role
 from app.modules.patients import composition as patients_composition
 from app.modules.patients.api import router as patients_router
 from app.modules.patients.composition import make_register_patient
-from app.modules.patients.domain.entities import age_on, normalize_search_text
+from app.modules.patients.domain.entities import (
+    age_on,
+    compact_search_term,
+    normalize_search_text,
+)
 from app.shared.db import create_engine, create_session_factory
 from app.shared.domain import DomainError, RequestContext
 from tests.conftest import (
@@ -57,6 +61,13 @@ def create(client: TestClient, headers: dict[str, str], **overrides: Any) -> dic
 
 
 # --- reglas puras del dominio ---------------------------------------------------------------------
+
+
+def test_la_palabra_buscada_se_compara_sin_signos() -> None:
+    assert compact_search_term("8-123-456") == "8123456"
+    assert compact_search_term("o\u2019neil") == "oneil"
+    assert compact_search_term("pe.12") == "pe12"
+    assert compact_search_term("---") == ""
 
 
 def test_el_texto_de_busqueda_ignora_tildes_y_mayusculas() -> None:
@@ -349,6 +360,33 @@ def test_busqueda_sin_tildes_por_nombre_cedula_o_telefono(
     assert found("6111") == ["8-999-1"]
     assert found("100%_") == []
     assert sorted(found("")) == ["8-123-456", "8-999-1"]
+
+
+@requires_database
+def test_busqueda_sin_guiones_ni_apostrofos(client: TestClient, make_user: UserFactory) -> None:
+    headers = staff(client, make_user)
+    create(client, headers)
+    create(
+        client,
+        headers,
+        cedula="8-777-12",
+        first_name="Liam",
+        last_name="O\u2019Neil",
+        phone="6123-4567",
+    )
+
+    def found(q: str) -> list[str]:
+        response = client.get(API, params={"q": q}, headers=headers)
+        assert response.status_code == 200
+        return [item["cedula"] for item in response.json()["items"]]
+
+    assert found("877712") == ["8-777-12"]
+    assert found("8.777.12") == ["8-777-12"]
+    assert found("61234567") == ["8-777-12"]
+    assert found("o'neil") == ["8-777-12"]
+    assert found("oneil liam") == ["8-777-12"]
+    assert found("8123456") == ["8-123-456"]
+    assert found("8-123-456") == ["8-123-456"]
 
 
 @requires_database
