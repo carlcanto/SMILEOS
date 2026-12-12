@@ -1,6 +1,8 @@
 """Registro de lecturas de la ficha clínica con AUDIT_READS (D-06)."""
 
+import ast
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -165,3 +167,37 @@ def test_sin_audit_reads_no_se_registran_lecturas(
     patient_id = new_patient(client, admin)
     assert client.get(f"/api/v1/patients/{patient_id}", headers=admin).status_code == 200
     assert viewed() == []
+
+
+# Consultas de la ficha que no se registran: el listado y la búsqueda de pacientes (solo
+# nombres y cédulas para encontrar a alguien) y el catálogo de procedimientos.
+UNAUDITED_READS = {("patients", ""), ("clinical", "/procedures")}
+AUDITED_MODULES = ("patients", "clinical", "imaging")
+
+
+def test_toda_consulta_nueva_de_la_ficha_se_registra() -> None:
+    """Revisa el código de los routers: un GET nuevo de la ficha sin ``ReadAuditDep`` falla
+    aquí, salvo que se agregue a propósito a ``UNAUDITED_READS``."""
+    modules = Path(__file__).resolve().parents[1] / "app" / "modules"
+    missing, seen = [], 0
+    for module in AUDITED_MODULES:
+        tree = ast.parse((modules / module / "api" / "router.py").read_text(encoding="utf-8"))
+        for node in tree.body:
+            if not isinstance(node, ast.AsyncFunctionDef | ast.FunctionDef):
+                continue
+            for decorator in node.decorator_list:
+                if not (
+                    isinstance(decorator, ast.Call)
+                    and isinstance(decorator.func, ast.Attribute)
+                    and decorator.func.attr == "get"
+                ):
+                    continue
+                path = ast.literal_eval(decorator.args[0])
+                if (module, path) in UNAUDITED_READS:
+                    continue
+                seen += 1
+                annotations = [ast.unparse(a.annotation) for a in node.args.args if a.annotation]
+                if "ReadAuditDep" not in annotations:
+                    missing.append((module, path))
+    assert seen >= 18
+    assert missing == []
