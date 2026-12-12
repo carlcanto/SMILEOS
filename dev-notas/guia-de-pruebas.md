@@ -42,6 +42,27 @@ Para los ejemplos de esta guía se usan tres usuarios creados por el administrad
 
 Esta receta es una propuesta (ver `decisiones-abiertas.md`, D-01).
 
+## Qué hay en `cc/dev` (12-dic)
+
+Los sprints S2 a S9 del plan están completos y con CI en verde. S10 (entrega en la
+clínica) y el despliegue en la nube quedan fuera de esta guía.
+
+| Sprint | Terminado cuando (plan de la tesis) | Cómo se comprueba | Sección |
+| --- | --- | --- | --- |
+| S2 Pacientes | El frontend guarda pacientes en la API | El backend está listo; falta que la web use la API (Virgilio) | S2 |
+| S3 Agenda | Dos citas simultáneas son rechazadas por la base | `test_dos_recepcionistas_a_la_vez_solo_una_agenda` | S3 |
+| S4 Expediente | El odontograma se guarda y recupera sin perder símbolos | `test_odontograma_se_guarda_y_recupera_sin_perder_simbolos` | S4 |
+| S5 Imágenes | La misma prueba pasa con los dos adaptadores | `test_storage.py`: la misma batería con almacenamiento local y Supabase | S5 |
+| S6 Finanzas | No hay dos comprobantes con el mismo número bajo carga | `test_veinte_cobros_simultaneos_no_repiten_numero` | S6 |
+| S7 Notificaciones | Un correo falla sin internet y sale al volver | `test_correo_falla_sin_internet_y_sale_al_volver` y paso 4 a mano | S7 |
+| S8 Auditoría, reportes e inventario | Los reportes coinciden con los datos de prueba | `test_reporte_de_citas_coincide_con_los_datos` | S8 |
+| S9 Endurecimiento | Sin hallazgos altos abiertos; restauración probada | `test_backups.py` en cada CI; `docs/seguridad/owasp-top10.md` | S9 |
+
+Si hay poco tiempo, un orden sugerido: el login y el bloqueo (S9, pasos 1 a 4), un
+paciente con su cita (S2 y S3), el odontograma (S4), un cobro con su comprobante (S6), los
+reportes (S8) y un respaldo con su verificación (S9, pasos 9 y 10). Después de S9 vienen
+mejoras pequeñas, cada una con su sección al final.
+
 ## Etiquetas de prueba
 
 El commit de `cc/dev` que se prueba en una fecha queda marcado con una etiqueta
