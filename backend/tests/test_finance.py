@@ -124,6 +124,23 @@ def test_comprobante_pdf_con_caracteres_raros_y_anulado() -> None:
     assert b"ANULADO" in pdf and b"Lote 77" in pdf and b"RUC 155-1-2026" in pdf
 
 
+def test_comprobante_pdf_cambia_comillas_y_guiones_de_telefono() -> None:
+    settings = Settings(database_url="postgresql+asyncpg://u:p@localhost/db", jwt_secret="x" * 40)
+    payment = make_payment("20.00", PaymentMethod.EFECTIVO)
+    payment.concept = "Limpieza \u2014 2.\u00aa sesi\u00f3n \u201cprofunda\u201d\u2026"
+    pdf = make_renderer(settings).render(
+        ReceiptView(
+            payment=payment,
+            patient_name="Mar\u00eda O\u2019Neil",
+            patient_cedula="8-1-1",
+            received_by_name="Recepci\u00f3n",
+        )
+    )
+    assert "O'Neil".encode("latin-1") in pdf
+    assert 'Limpieza - 2.\u00aa sesi\u00f3n "profunda"...'.encode("latin-1") in pdf
+    assert b"O?Neil" not in pdf
+
+
 def test_comprobante_pdf_parte_los_textos_largos_sin_salirse() -> None:
     nombre = "Clínica Odontológica Sonrisa Brillante del Interior de Panamá S.A."
     direccion = (

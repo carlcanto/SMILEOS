@@ -24,8 +24,28 @@ METHOD_LABELS = {
 }
 
 
+# Signos tipográficos que los teléfonos ponen solos y que la fuente del PDF no tiene: se
+# cambian por su forma simple en vez de salir como "?" ("O’Neil" queda "O'Neil").
+_TYPOGRAPHIC = str.maketrans(
+    {
+        "\u2018": "'",
+        "\u2019": "'",
+        "\u201a": "'",
+        "\u201c": '"',
+        "\u201d": '"',
+        "\u201e": '"',
+        "\u2013": "-",
+        "\u2014": "-",
+        "\u2026": "...",
+        "\u2022": "-",
+        "\u00a0": " ",
+        "\u202f": " ",
+    }
+)
+
+
 def _latin1(value: str) -> str:
-    return value.encode("latin-1", "replace").decode("latin-1")
+    return value.translate(_TYPOGRAPHIC).encode("latin-1", "replace").decode("latin-1")
 
 
 def money(amount: Decimal) -> str:

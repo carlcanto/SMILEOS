@@ -1409,3 +1409,19 @@ hallazgos bajos se revisaron y están explicados en `docs/seguridad/owasp-top10.
 2. **Se espera:** no imprime hallazgos y termina con código 0.
 3. En GitHub Actions, el job `dependencias` de `cc/dev` muestra el paso "Análisis estático de
    seguridad del backend" en verde.
+
+## Comillas y guiones del teléfono en el comprobante
+
+### Qué cambió
+
+El comprobante PDF usa una fuente que no tiene las comillas curvas, el guion largo ni los
+puntos suspensivos que los teléfonos ponen solos. Antes salían como "?" ("O?Neil"); ahora se
+cambian por su forma simple ("O'Neil", "-", "..."). Las tildes y la ñ no cambian; un carácter
+de otro alfabeto sigue saliendo como "?".
+
+### Qué probar
+
+1. Registrar un paciente con apellido `O’Neil` escrito desde el teléfono (comilla curva) y
+   cobrarle con concepto `Limpieza — 2.ª sesión`.
+2. Descargar el comprobante.
+3. **Se espera:** dice `O'Neil` y `Limpieza - 2.ª sesión`, sin signos de interrogación.
