@@ -29,7 +29,7 @@ from app.modules.reports.api.router import router as reports_router
 from app.shared import health, public_config
 from app.shared.body_limit import BodySizeLimitMiddleware
 from app.shared.config import Settings, get_settings
-from app.shared.db import create_engine, create_session_factory
+from app.shared.db import create_session_factory, engine_for
 from app.shared.domain import DomainError
 from app.shared.errors import register_error_handlers
 from app.shared.logging import configure_logging, request_id_var
@@ -46,7 +46,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        engine = create_engine(settings.database_url)
+        engine = engine_for(settings)
         app.state.settings = settings
         app.state.engine = engine
         app.state.session_factory = create_session_factory(engine)

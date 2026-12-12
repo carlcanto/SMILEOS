@@ -1208,3 +1208,22 @@ la misma petición de 300 MB el proceso se queda en unos 125 MB. Los valores que
    Por nginx el mensaje es el mismo mientras el archivo pese menos de 25 MB.
 
 **Pruebas automáticas:** `test_body_limit.py`.
+
+## Tiempos de espera con la base
+
+### Qué cambió
+
+Si la base acepta la conexión pero no contesta (red cortada a medias, Supabase reiniciando),
+cada petición esperaba 60 segundos antes de fallar, y una consulta colgada no tenía límite.
+Ahora la API espera 10 segundos para conectarse y 30 por consulta; pasado eso responde el
+mismo 503 `database_unavailable` de la sección "Base de datos caída". Los dos valores se
+cambian con `DATABASE_CONNECT_TIMEOUT_SECONDS` y `DATABASE_COMMAND_TIMEOUT_SECONDS` (D-68).
+`/health/ready` ya tenía su propio límite de 3 segundos.
+
+### Qué probar
+
+Es difícil de reproducir a mano; lo cubren las pruebas automáticas, que levantan un puerto
+que acepta la conexión y nunca contesta (503 en menos de 5 segundos en lugar de 60) y una
+consulta `pg_sleep` que se corta. Antes del cambio, la misma petición tardó 60,0 segundos.
+
+**Pruebas automáticas:** `test_db_timeouts.py`.
