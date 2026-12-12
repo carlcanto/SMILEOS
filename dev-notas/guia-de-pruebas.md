@@ -1501,3 +1501,18 @@ en la cédula (D-69). No hay migración: la comparación se hace en la consulta.
 3. **Se espera:** en los tres casos aparece ese paciente.
 4. Buscar `8-777-12`.
 5. **Se espera:** también aparece, como antes.
+
+## Búsqueda de inventario sin guiones
+
+### Qué cambió
+
+La búsqueda de inventario (`GET /api/v1/inventory/items?q=…`) usa ahora la misma regla que
+la de pacientes: cada palabra también se compara sin guiones, puntos ni otros signos. Las dos
+búsquedas comparten el código (`backend/app/shared/search.py` y `search_sql.py`), y el
+inventario ya no depende del módulo de pacientes para buscar.
+
+### Qué probar
+
+1. Crear un producto con código `ESP-5` y nombre `Espejo bucal #5`.
+2. Buscar `esp5`.
+3. **Se espera:** aparece el espejo. Buscar `ESP-5` también lo encuentra, como antes.

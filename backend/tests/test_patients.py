@@ -10,13 +10,10 @@ from app.modules.identity.domain.entities import Role
 from app.modules.patients import composition as patients_composition
 from app.modules.patients.api import router as patients_router
 from app.modules.patients.composition import make_register_patient
-from app.modules.patients.domain.entities import (
-    age_on,
-    compact_search_term,
-    normalize_search_text,
-)
+from app.modules.patients.domain.entities import age_on
 from app.shared.db import create_engine, create_session_factory
 from app.shared.domain import DomainError, RequestContext
+from app.shared.search import compact_search_term, normalize_search_text
 from tests.conftest import (
     TEST_DATABASE_URL,
     UserFactory,
