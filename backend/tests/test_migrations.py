@@ -53,6 +53,14 @@ def test_las_migraciones_suben_y_bajan(monkeypatch: pytest.MonkeyPatch) -> None:
     try:
         migrate("up", "head", monkeypatch)
         assert current_versions(TEST_DATABASE_URL) == [HEAD]
+        # Con datos de cada rol, también el de soporte, la base sigue pudiendo bajar.
+        user_id = uuid4()
+        run_sql(
+            "INSERT INTO users (id, email, full_name, password_hash)"
+            " VALUES (:id, 'soporte-baja@clinica.test', 'Soporte', 'x')",
+            id=user_id,
+        )
+        run_sql("INSERT INTO user_roles (user_id, role_code) VALUES (:id, 'soporte')", id=user_id)
         migrate("down", "base", monkeypatch)
         assert current_versions(TEST_DATABASE_URL) == []
     finally:
