@@ -21,7 +21,7 @@ from app.modules.patients.domain.entities import (
     Sex,
     normalize_cedula,
 )
-from app.shared.domain import DomainError
+from app.shared.fields import required_field
 
 
 def _blank_to_none(value: Any) -> Any:
@@ -193,7 +193,7 @@ class UpdatePatientRequest(PatientFields):
         values = self.model_dump(exclude_unset=True)
         for name in _REQUIRED_ON_UPDATE:
             if name in values and values[name] is None:
-                raise DomainError("required_field", f"El campo {name} no puede quedar vacío.")
+                raise required_field(name)
         return values
 
 

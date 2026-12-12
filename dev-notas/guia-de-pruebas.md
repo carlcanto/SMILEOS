@@ -1425,3 +1425,20 @@ de otro alfabeto sigue saliendo como "?".
    cobrarle con concepto `Limpieza — 2.ª sesión`.
 2. Descargar el comprobante.
 3. **Se espera:** dice `O'Neil` y `Limpieza - 2.ª sesión`, sin signos de interrogación.
+
+## Nombres de campos en español en los errores
+
+### Qué cambió
+
+Al dejar vacío un campo obligatorio en una edición, el mensaje decía el nombre interno del
+campo: "El campo first_name no puede quedar vacío." Ahora usa su nombre en español entre
+comillas: "El campo «nombre» no puede quedar vacío." El código sigue siendo `required_field`
+(422). `backend/tests/test_fields.py` falla si un campo obligatorio nuevo no tiene nombre en
+español.
+
+### Qué probar
+
+1. Editar un paciente con `PATCH /api/v1/patients/{id}` y el cuerpo `{"first_name": null}`.
+2. **Se espera:** 422 con el mensaje "El campo «nombre» no puede quedar vacío."
+3. Editar un producto de inventario con `{"unit_cost": null}`.
+4. **Se espera:** "El campo «costo unitario» no puede quedar vacío."

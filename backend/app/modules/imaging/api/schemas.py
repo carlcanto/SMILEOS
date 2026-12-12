@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from app.modules.imaging.domain.entities import Image, ImageKind
-from app.shared.domain import DomainError
+from app.shared.fields import required_field
 from app.shared.schemas import OptText2000, Reason500
 
 
@@ -59,7 +59,7 @@ class ImagePatch(BaseModel):
         values = self.model_dump(exclude_unset=True)
         for name in ("kind", "teeth"):
             if name in values and values[name] is None:
-                raise DomainError("required_field", f"El campo {name} no puede quedar vacío.")
+                raise required_field(name)
         return values
 
 
