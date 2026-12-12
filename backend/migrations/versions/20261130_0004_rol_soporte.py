@@ -24,4 +24,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Sin el rol, sus asignaciones no pueden quedar: la llave foránea impediría bajar.
+    op.execute("DELETE FROM user_roles WHERE role_code = 'soporte'")
     op.execute("DELETE FROM roles WHERE code = 'soporte'")

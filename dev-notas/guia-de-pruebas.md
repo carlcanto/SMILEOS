@@ -91,6 +91,7 @@ mejoras pequeñas, cada una con su sección al final:
 - La cédula se compara sin espacios y en mayúsculas, para no duplicar pacientes.
 - Consultorios y códigos de procedimiento únicos sin distinguir mayúsculas (migración `0014`).
 - De noche, las fechas de consentimientos y fases usan el día de Panamá y no el de UTC.
+- Una prueba revisa los permisos de todas las rutas: sin sesión y con el rol `soporte`.
 
 Las decisiones nuevas de esta revisión son D-63 (cuánto crece la bitácora), D-64
 (citas de un paciente borrado), D-65 (citas de un odontólogo desactivado), D-66 (mensaje
@@ -1321,3 +1322,24 @@ horaria mal escrita impide arrancar en lugar de fallar en cada petición.
 5. Sin esperar a la noche, las pruebas `test_de_noche_la_fecha_es_la_de_la_clinica` y
    `test_de_noche_la_fase_terminada_lleva_la_fecha_de_la_clinica` fijan el reloj a las
    9:00 PM de Panamá.
+
+## Permisos de todas las rutas en una prueba
+
+### Qué cambió
+
+Una prueba nueva recorre todas las rutas de la API (las toma del esquema OpenAPI, así que
+una ruta nueva entra sola) y comprueba dos cosas: sin sesión solo responden el login, el
+refresco y la configuración pública de la web; y con el rol `soporte` todo lo demás
+responde 403, salvo "mi usuario", cerrar sesión, cambiar la contraseña y la lista de
+odontólogos. Hoy no encontró ninguna ruta abierta.
+
+Al escribirla apareció un error de la migración `0004`: si existía un usuario con el rol
+`soporte`, bajar la base a una versión anterior fallaba. Ahora quita esas asignaciones
+antes de quitar el rol.
+
+### Qué probar
+
+1. `uv run pytest tests/test_route_permissions.py tests/test_migrations.py`.
+2. Esperado: todas pasan.
+3. Con un usuario `soporte` creado, `uv run alembic downgrade 0003`.
+4. Esperado: baja sin error (después, `uv run alembic upgrade head` para volver).
