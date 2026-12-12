@@ -119,6 +119,9 @@ Todas las respuestas de error tienen la forma `{"error": {"code", "message", "re
 | 429 | `too_many_attempts` | Esperar antes de reintentar (inicio de sesión y cambio de contraseña) |
 | 503 | `database_unavailable`, `storage_unavailable` | El servicio no está disponible por el momento; reintentar más tarde |
 
+La lista completa de códigos, con cuándo ocurre cada uno, está en
+[codigos-de-error.md](codigos-de-error.md).
+
 La cédula se guarda sin espacios y en mayúsculas, así que `pe-12-345` y `PE-12-345` son el mismo
 paciente; los nombres de consultorios y los códigos de procedimientos tampoco distinguen mayúsculas.
 
