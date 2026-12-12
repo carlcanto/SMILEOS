@@ -20,6 +20,7 @@ from app.modules.clinical.domain.entities import (
 )
 from app.modules.clinical.infrastructure.orm import (
     FK_EVOLUTION_PLAN_ITEM,
+    FK_PAYMENT_PLAN_ITEM,
     UNIQUE_EVOLUTION_APPOINTMENT,
     UNIQUE_PROCEDURE_CODE,
     AddendumRecord,
@@ -44,6 +45,10 @@ _CONSTRAINT_ERRORS = {
     FK_EVOLUTION_PLAN_ITEM: (
         "plan_item_locked",
         "La fase está citada en una evolución firmada y no se puede eliminar.",
+    ),
+    FK_PAYMENT_PLAN_ITEM: (
+        "plan_item_locked",
+        "La fase tiene cobros registrados y no se puede eliminar.",
     ),
 }
 

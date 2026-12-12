@@ -1059,3 +1059,24 @@ pero el recordatorio no sale: queda en la cola como `cancelled` con `last_error`
    `patient_deleted` y no sale ningún correo.
 
 **Prueba automática:** `test_paciente_borrado_no_recibe_recordatorio`.
+
+## Fase del plan con cobros
+
+**Rama:** `cc/feat-fase-con-cobro`
+
+### Qué cambió
+
+Una fase propuesta del plan de tratamiento se puede eliminar, pero si ya tenía un cobro
+ligado (un adelanto, por ejemplo) la base lo impedía y la API respondía 500. Ahora responde
+409 `plan_item_locked` con "La fase tiene cobros registrados y no se puede eliminar.", igual
+que cuando la fase está citada en una evolución firmada.
+
+### Qué probar
+
+1. Cree un plan con una fase propuesta (`POST /api/v1/clinical/patients/{id}/plans`).
+2. Registre un cobro con `plan_item_id` de esa fase (`POST /api/v1/payments`).
+3. `DELETE /api/v1/clinical/plans/{plan_id}/items/{item_id}`.
+   **Espera:** 409 `plan_item_locked`; la fase sigue en el plan. Anular el cobro no cambia
+   esto: el cobro anulado sigue siendo historia ligada a la fase.
+
+**Prueba automática:** `test_fase_propuesta_con_cobro_no_se_elimina`.
