@@ -509,3 +509,53 @@ def test_dos_cierres_a_la_vez_no_cuentan_el_mismo_cobro(caja: Caja, settings: Se
     assert len(rejected) == 19 and {r.code for r in rejected} == {"nothing_to_close"}
     assert run_sql("SELECT count(*) FROM cash_closures") == [(1,)]
     assert run_sql("SELECT count(DISTINCT cash_closure_id) FROM payments") == [(1,)]
+
+
+@requires_database
+def test_veinte_anulaciones_a_la_vez_anulan_una_sola_vez(caja: Caja, settings: Settings) -> None:
+    payment_id = UUID(caja.pay("30.00").json()["id"])
+
+    async def work(finance: Finance, index: int) -> Any:
+        return await finance.void().execute(
+            caja.admin_id, payment_id, f"Error de digitación {index}", RequestContext()
+        )
+
+    results = _race(settings, caja.admin_id, work)
+    voided = [r for r in results if not isinstance(r, BaseException)]
+    rejected = [r for r in results if isinstance(r, DomainError)]
+    assert len(voided) == 1
+    assert len(rejected) == 19 and {r.code for r in rejected} == {"payment_already_voided"}
+    assert run_sql("SELECT count(*) FROM audit_log WHERE action = 'payment_voided'") == [(1,)]
+    assert run_sql("SELECT void_reason FROM payments") == [(voided[0].void_reason,)]
+
+
+@requires_database
+def test_anular_y_cerrar_a_la_vez_deja_el_cierre_cuadrado(caja: Caja, settings: Settings) -> None:
+    """Si el cierre gana, la anulación se rechaza; si gana la anulación, el cierre cuenta
+    el cobro como anulado. Nunca queda un cobro anulado contado como válido."""
+    payment_ids = [UUID(caja.pay("25.00").json()["id"]) for _ in range(10)]
+
+    async def work(finance: Finance, index: int) -> Any:
+        if index < 10:
+            return await finance.void().execute(
+                caja.admin_id, payment_ids[index], "Cobro duplicado", RequestContext()
+            )
+        return await finance.close().execute(caja.admin_id, None, None, RequestContext())
+
+    results = _race(settings, caja.admin_id, work)
+    unexpected = [
+        r
+        for r in results
+        if isinstance(r, BaseException)
+        and not (isinstance(r, DomainError) and r.code in {"payment_closed", "nothing_to_close"})
+    ]
+    assert not unexpected, unexpected
+    closures = [r for r in results if isinstance(r, CashClosure)]
+    assert sum(c.payments_count + c.voided_count for c in closures) == 10
+    # El recuento de anulados de cada cierre coincide con lo que quedó en la base.
+    for closure in closures:
+        assert run_sql(
+            "SELECT count(*) FROM payments WHERE cash_closure_id = :id AND voided_at IS NOT NULL",
+            id=str(closure.id),
+        ) == [(closure.voided_count,)]
+    assert run_sql("SELECT count(*) FROM payments WHERE cash_closure_id IS NULL") == [(0,)]

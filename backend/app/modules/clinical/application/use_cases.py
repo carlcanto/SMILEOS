@@ -471,7 +471,8 @@ class VoidDocument(_ClinicalUseCase):
     async def execute(
         self, actor_id: UUID, document_id: UUID, reason: str, ctx: RequestContext
     ) -> ClinicalDocument:
-        document = await self._d.documents.get(document_id)
+        # Con bloqueo: dos anulaciones a la vez no pisan el motivo de la primera.
+        document = await self._d.documents.get(document_id, for_update=True)
         if document is None:
             raise _not_found("document_not_found", "un documento")
         if document.voided_at is not None:

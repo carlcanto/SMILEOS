@@ -40,8 +40,10 @@ class SqlPaymentRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def get(self, payment_id: UUID) -> Payment | None:
-        record = await self._session.get(PaymentRecord, payment_id)
+    async def get(self, payment_id: UUID, *, for_update: bool = False) -> Payment | None:
+        record = await self._session.get(
+            PaymentRecord, payment_id, with_for_update=for_update, populate_existing=for_update
+        )
         return _payment(record) if record else None
 
     async def get_by_key(self, idempotency_key: str) -> Payment | None:

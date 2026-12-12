@@ -1,8 +1,9 @@
+import asyncio
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,9 +15,19 @@ from app.modules.clinical.api.charts import (
     PeriodontogramData,
     perio_summary,
 )
+from app.modules.clinical.composition import make_void_document
 from app.modules.clinical.domain.entities import PlanItem, PlanItemStatus, TreatmentPlan
 from app.modules.identity.domain.entities import Role
-from tests.conftest import UserFactory, bearer, login, requires_database, run_sql
+from app.shared.db import create_engine, create_session_factory
+from app.shared.domain import DomainError, RequestContext
+from tests.conftest import (
+    TEST_DATABASE_URL,
+    UserFactory,
+    bearer,
+    login,
+    requires_database,
+    run_sql,
+)
 
 API = "/api/v1/clinical"
 PANAMA = timezone(timedelta(hours=-5))
@@ -439,6 +450,41 @@ def test_documentos_clinicos(clinic: Clinic) -> None:
     assert again.status_code == 409 and error_code(again) == "document_already_voided"
     assert clinic.get(f"/documents/{clinic.patient_id}").status_code == 404
     assert clinic.post(f"/documents/{clinic.patient_id}/void", {"reason": "x"}).status_code == 404
+
+
+@requires_database
+def test_dos_anulaciones_a_la_vez_dejan_el_primer_motivo(clinic: Clinic) -> None:
+    url = f"/patients/{clinic.patient_id}/documents"
+    body = {"document_type": "receta", "title": "Receta", "content": "Amoxicilina 500 mg"}
+    document_id = UUID(clinic.post(url, body).json()["id"])
+    assert TEST_DATABASE_URL is not None
+
+    async def run() -> list[Any]:
+        engine = create_engine(TEST_DATABASE_URL)
+        factory = create_session_factory(engine)
+
+        async def attempt(index: int) -> Any:
+            async with factory() as session:
+                return await make_void_document(session).execute(
+                    UUID(clinic.dentist_id), document_id, f"Motivo {index}", RequestContext()
+                )
+
+        try:
+            return list(
+                await asyncio.gather(*(attempt(i) for i in range(10)), return_exceptions=True)
+            )
+        finally:
+            await engine.dispose()
+
+    results = asyncio.run(run())
+    voided = [r for r in results if not isinstance(r, BaseException)]
+    rejected = [r for r in results if isinstance(r, DomainError)]
+    assert len(voided) == 1 and len(rejected) == 9, results
+    assert {r.code for r in rejected} == {"document_already_voided"}
+    assert run_sql("SELECT void_reason FROM clinical_documents") == [(voided[0].void_reason,)]
+    assert run_sql("SELECT count(*) FROM audit_log WHERE action = 'clinical_document_voided'") == [
+        (1,)
+    ]
 
 
 @requires_database

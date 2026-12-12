@@ -292,8 +292,13 @@ class SqlDocumentRepository:
         self._session.add(record)
         await _flush(self._session)
 
-    async def get(self, document_id: UUID) -> ClinicalDocument | None:
-        record = await self._session.get(ClinicalDocumentRecord, document_id)
+    async def get(self, document_id: UUID, *, for_update: bool = False) -> ClinicalDocument | None:
+        record = await self._session.get(
+            ClinicalDocumentRecord,
+            document_id,
+            with_for_update=for_update,
+            populate_existing=for_update,
+        )
         return _to_document(record) if record else None
 
     async def save(self, document: ClinicalDocument) -> None:
