@@ -1577,3 +1577,16 @@ mensajes, según el tipo de filtro, con el mismo código `invalid_period` (422):
 2. **Se espera:** 422 `invalid_period` con "El final del periodo debe ser posterior al inicio."
 3. `GET /api/v1/reports/income?from=2026-12-12&to=2026-12-01`.
 4. **Se espera:** 422 `invalid_period` con "La fecha final no puede ser anterior a la inicial."
+
+## El recorrido rápido busca la cédula sin guiones
+
+### Qué cambió
+
+`backend/scripts/recorrido.py` tiene un paso más: busca al paciente que acaba de registrar
+por su cédula sin guiones. Ahora son 32 pasos (eran 31 en el commit 94c4183). Medido en local:
+la búsqueda sin signos tarda unos 70 ms por palabra con 20.000 pacientes.
+
+### Qué probar
+
+1. Correr el recorrido como dice "Recorrido rápido antes de probar a mano".
+2. **Se espera:** "32 de 32 pasos bien", con la línea "Buscar la cédula sin guiones".

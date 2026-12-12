@@ -119,6 +119,13 @@ def run(r: Recorrido, admin_email: str, admin_password: str) -> None:
         found.status_code == 200 and found.json()["total"] == 1,
         found.text,
     )
+    compact = r.call("GET", "/patients", reception, params={"q": cedula.replace("-", "")})
+    r.check(
+        "Buscar la cédula sin guiones",
+        compact.status_code == 200
+        and any(item["id"] == patient_id for item in compact.json()["items"]),
+        compact.text,
+    )
 
     print("S3 Agenda")
     room = r.call("POST", "/agenda/rooms", admin, json={"name": f"Recorrido {tag}"})
