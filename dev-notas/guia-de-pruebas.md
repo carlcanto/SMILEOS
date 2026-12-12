@@ -1642,3 +1642,18 @@ de datos queda en el log con su traza (`worker_cycle_failed`) sin detener el pro
 ### Qué probar
 
 Nada a mano: lo cubre `tests/test_worker.py`.
+
+## Consultar los datos de una imagen
+
+### Qué cambió
+
+Solo pruebas, sin cambios en la API. `GET /api/v1/images/{id}` no tenía prueba propia. Ahora se
+comprueba que devuelve los mismos datos que dio la subida y que, con `AUDIT_READS=true`, tanto el
+listado de imágenes como esta consulta quedan en la bitácora como lecturas de la ficha (`images`
+e `image`), solo con ids.
+
+### Qué probar
+
+1. Con `AUDIT_READS=true`, abrir la ficha de un paciente con imágenes y una imagen.
+2. **Se espera:** en la bitácora, lecturas `record_viewed` con `resource` `images`, `image` e
+   `image_content`, sin el nombre del archivo.
