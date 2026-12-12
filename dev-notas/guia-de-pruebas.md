@@ -91,14 +91,21 @@ mejoras pequeñas, cada una con su sección al final:
 - La cédula se compara sin espacios y en mayúsculas, para no duplicar pacientes.
 - Consultorios y códigos de procedimiento únicos sin distinguir mayúsculas (migración `0014`).
 - De noche, las fechas de consentimientos y fases usan el día de Panamá y no el de UTC.
-- Una prueba revisa los permisos de todas las rutas: sin sesión y con el rol `soporte`.
+- Una prueba revisa los permisos de todas las rutas: sin sesión y con el rol `soporte`, y
+  la tabla de quién puede qué está en `docs/seguridad/matriz-de-permisos.md`.
+- Una base con los datos de `main` sube a la última migración y su usuario sigue entrando.
+- Errores 404, 405 y 413 con mensaje en español; el código `invalid_field` (que respondía
+  400) pasó a ser `validation_error` con 422, como los demás datos inválidos.
+- `/docs` con un resumen en español para cada operación.
+- El recorrido rápido ahora también cubre evolución, imágenes, alertas e inventario (31 pasos).
+- `docs/integracion-frontend.md` dice qué operaciones de la API le tocan a cada pantalla.
 
 Las decisiones nuevas de esta revisión son D-63 (cuánto crece la bitácora), D-64
 (citas de un paciente borrado), D-65 (citas de un odontólogo desactivado), D-66 (mensaje
 de la web con la base caída), D-67 (tamaño máximo de una petición), D-68 (tiempos de
-espera con la base), D-69 (cómo se compara una cédula) y D-70 (mayúsculas en consultorios
-y procedimientos), en
-`dev-notas/decisiones-abiertas.md`.
+espera con la base), D-69 (cómo se compara una cédula), D-70 (mayúsculas en consultorios
+y procedimientos) y D-71 (las referencias "D-xx" que quedarían en `main` sin este archivo),
+en `dev-notas/decisiones-abiertas.md`.
 
 ## Etiquetas de prueba
 
