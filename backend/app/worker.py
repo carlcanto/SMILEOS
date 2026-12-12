@@ -13,6 +13,7 @@ from app.modules.notifications.application.processor import OutboxProcessor
 from app.modules.notifications.composition import make_processor
 from app.shared.config import Settings, get_settings
 from app.shared.db import create_engine, create_session_factory
+from app.shared.errors import is_database_unavailable
 from app.shared.logging import configure_logging
 
 logger = logging.getLogger("app.worker")
@@ -32,9 +33,15 @@ async def run_loop(processor: OutboxProcessor, settings: Settings, stop: asyncio
         processed = 0
         try:
             processed = await run_cycle(processor, settings.worker_batch_size)
-        except Exception:
-            # Un ciclo fallido (base caída) no debe tumbar el proceso: se reintenta.
-            logger.exception("worker_cycle_failed")
+        except Exception as error:
+            # Un ciclo fallido no debe tumbar el proceso: se reintenta en el siguiente. Con la
+            # base caída basta un aviso por ciclo, sin traza, como en la API.
+            if is_database_unavailable(error):
+                logger.warning(
+                    "worker_database_unavailable", extra={"error_type": type(error).__name__}
+                )
+            else:
+                logger.exception("worker_cycle_failed")
         if processed >= settings.worker_batch_size:
             continue  # quedan mensajes: no esperar
         try:

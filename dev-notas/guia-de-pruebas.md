@@ -1167,7 +1167,8 @@ mensaje "La base de datos no responde. Intente de nuevo en unos segundos." y la 
 `Retry-After: 5`. En el log queda un solo aviso (`database_unavailable`, con la ruta y el
 tipo de error, sin traza). Un error de otro origen, como un disco lleno, sigue siendo 500.
 Cuando la base vuelve, la API se recupera sola, sin reiniciarla. Cómo mostrarlo en la web
-queda en D-66.
+queda en D-66. El worker hace lo mismo: un aviso `worker_database_unavailable` por ciclo, sin
+traza, y sigue intentando.
 
 ### Qué probar
 
@@ -1177,8 +1178,10 @@ queda en D-66.
    `Retry-After: 5`.
 3. `docker compose -f docker-compose.local.yml logs api`. **Espera:** una línea
    `database_unavailable` por petición, sin "Traceback" ni "Exception in ASGI".
-4. `docker compose -f docker-compose.local.yml start db` y repetir el paso 2. **Espera:** 200.
+4. `docker compose -f docker-compose.local.yml logs worker`. **Espera:** líneas
+   `worker_database_unavailable`, sin "Traceback".
+5. `docker compose -f docker-compose.local.yml start db` y repetir el paso 2. **Espera:** 200.
 
 **Pruebas automáticas:** `test_base_caida_responde_503_sin_traza`,
 `test_base_que_se_apaga_o_pierde_la_conexion_es_503` y `test_error_de_disco_sigue_siendo_500`
-(en `test_errors.py`).
+(en `test_errors.py`), y `test_con_la_base_caida_el_worker_avisa_sin_traza`.
