@@ -1296,7 +1296,9 @@ espacios y en mayúsculas, al crear y al editar, y la repetida responde 409
 Dos pruebas nuevas cubren las altas al mismo tiempo (dos recepcionistas guardando a la vez):
 `test_seis_altas_a_la_vez_con_la_misma_cedula_dejan_una_ficha` (una entra y las demás reciben
 409) y `test_altas_a_la_vez_reciben_numeros_de_expediente_distintos`. No hizo falta cambiar
-código: la base ya lo impedía; ahora queda probado.
+código: la base ya lo impedía; ahora queda probado. `backend/tests/test_concurrent_uniques.py`
+hace lo mismo con usuarios (el mismo correo con mayúsculas distintas) y consultorios (el mismo
+nombre con mayúsculas distintas): entra uno y los demás reciben 409.
 
 ## Consultorios y procedimientos sin duplicados por mayúsculas
 
