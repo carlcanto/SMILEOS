@@ -9,6 +9,7 @@ from uuid import UUID
 
 from fastapi import APIRouter
 
+from app.modules.audit.api.reads import ReadAuditDep
 from app.modules.clinical.api.schemas import (
     AddendumIn,
     ChartVersionOut,
@@ -104,8 +105,12 @@ async def update_procedure(
 
 
 @router.get("/patients/{patient_id}/plans")
-async def list_plans(patient_id: UUID, _: ClinicalStaff, session: SessionDep) -> list[PlanOut]:
-    return [PlanOut.build(p) for p in await make_list_plans(session).execute(patient_id)]
+async def list_plans(
+    patient_id: UUID, _: ClinicalStaff, session: SessionDep, audit: ReadAuditDep
+) -> list[PlanOut]:
+    plans = await make_list_plans(session).execute(patient_id)
+    await audit(patient_id, "plans")
+    return [PlanOut.build(p) for p in plans]
 
 
 @router.post("/patients/{patient_id}/plans", status_code=201)
@@ -117,8 +122,12 @@ async def create_plan(
 
 
 @router.get("/plans/{plan_id}")
-async def get_plan(plan_id: UUID, _: ClinicalStaff, session: SessionDep) -> PlanOut:
-    return PlanOut.build(await make_get_plan(session).execute(plan_id))
+async def get_plan(
+    plan_id: UUID, _: ClinicalStaff, session: SessionDep, audit: ReadAuditDep
+) -> PlanOut:
+    plan = await make_get_plan(session).execute(plan_id)
+    await audit(plan.patient_id, "plan", plan_id)
+    return PlanOut.build(plan)
 
 
 @router.patch("/plans/{plan_id}")
@@ -166,9 +175,10 @@ async def delete_plan_item(
 
 @router.get("/patients/{patient_id}/evolutions")
 async def list_evolutions(
-    patient_id: UUID, _: DentistOrAdmin, session: SessionDep
+    patient_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
 ) -> list[EvolutionOut]:
     items = await make_list_evolutions(session).execute(patient_id)
+    await audit(patient_id, "evolutions")
     return [EvolutionOut.build(e) for e in items]
 
 
@@ -197,8 +207,12 @@ async def record_evolution(
 
 
 @router.get("/evolutions/{evolution_id}")
-async def get_evolution(evolution_id: UUID, _: DentistOrAdmin, session: SessionDep) -> EvolutionOut:
-    return EvolutionOut.build(await make_get_evolution(session).execute(evolution_id))
+async def get_evolution(
+    evolution_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
+) -> EvolutionOut:
+    evolution = await make_get_evolution(session).execute(evolution_id)
+    await audit(evolution.patient_id, "evolution", evolution_id)
+    return EvolutionOut.build(evolution)
 
 
 @router.post("/evolutions/{evolution_id}/addenda", status_code=201)
@@ -218,9 +232,10 @@ async def add_addendum(
 
 @router.get("/patients/{patient_id}/documents")
 async def list_documents(
-    patient_id: UUID, _: DentistOrAdmin, session: SessionDep
+    patient_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
 ) -> list[DocumentOut]:
     items = await make_list_documents(session).execute(patient_id)
+    await audit(patient_id, "documents")
     return [DocumentOut.build(d) for d in items]
 
 
@@ -245,8 +260,12 @@ async def issue_document(
 
 
 @router.get("/documents/{document_id}")
-async def get_document(document_id: UUID, _: DentistOrAdmin, session: SessionDep) -> DocumentOut:
-    return DocumentOut.build(await make_get_document(session).execute(document_id))
+async def get_document(
+    document_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
+) -> DocumentOut:
+    document = await make_get_document(session).execute(document_id)
+    await audit(document.patient_id, "document", document_id)
+    return DocumentOut.build(document)
 
 
 @router.post("/documents/{document_id}/void")
@@ -262,10 +281,11 @@ async def void_document(
 
 @router.get("/patients/{patient_id}/odontogram")
 async def latest_odontogram(
-    patient_id: UUID, _: DentistOrAdmin, session: SessionDep
+    patient_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
 ) -> OdontogramOut | None:
     """La versión más reciente, o ``null`` si el paciente aún no tiene odontograma."""
     version = await make_latest_chart(session).execute(ChartKind.ODONTOGRAM, patient_id)
+    await audit(patient_id, "odontogram")
     return OdontogramOut.build(version) if version else None
 
 
@@ -291,17 +311,19 @@ async def record_odontogram(
 
 @router.get("/patients/{patient_id}/odontogram/history")
 async def odontogram_history(
-    patient_id: UUID, _: DentistOrAdmin, session: SessionDep
+    patient_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
 ) -> list[ChartVersionOut]:
     items = await make_chart_history(session).execute(ChartKind.ODONTOGRAM, patient_id)
+    await audit(patient_id, "odontogram_history")
     return [ChartVersionOut.model_validate(v, from_attributes=True) for v in items]
 
 
 @router.get("/odontogram/versions/{version_id}")
 async def odontogram_version(
-    version_id: UUID, _: DentistOrAdmin, session: SessionDep
+    version_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
 ) -> OdontogramOut:
     version = await make_get_chart_version(session).execute(ChartKind.ODONTOGRAM, version_id)
+    await audit(version.patient_id, "odontogram", version_id)
     return OdontogramOut.build(version)
 
 
@@ -310,9 +332,10 @@ async def odontogram_version(
 
 @router.get("/patients/{patient_id}/periodontogram")
 async def latest_periodontogram(
-    patient_id: UUID, _: DentistOrAdmin, session: SessionDep
+    patient_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
 ) -> PeriodontogramOut | None:
     version = await make_latest_chart(session).execute(ChartKind.PERIODONTOGRAM, patient_id)
+    await audit(patient_id, "periodontogram")
     return PeriodontogramOut.build(version) if version else None
 
 
@@ -337,15 +360,17 @@ async def record_periodontogram(
 
 @router.get("/patients/{patient_id}/periodontogram/history")
 async def periodontogram_history(
-    patient_id: UUID, _: DentistOrAdmin, session: SessionDep
+    patient_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
 ) -> list[ChartVersionOut]:
     items = await make_chart_history(session).execute(ChartKind.PERIODONTOGRAM, patient_id)
+    await audit(patient_id, "periodontogram_history")
     return [ChartVersionOut.model_validate(v, from_attributes=True) for v in items]
 
 
 @router.get("/periodontogram/versions/{version_id}")
 async def periodontogram_version(
-    version_id: UUID, _: DentistOrAdmin, session: SessionDep
+    version_id: UUID, _: DentistOrAdmin, session: SessionDep, audit: ReadAuditDep
 ) -> PeriodontogramOut:
     version = await make_get_chart_version(session).execute(ChartKind.PERIODONTOGRAM, version_id)
+    await audit(version.patient_id, "periodontogram", version_id)
     return PeriodontogramOut.build(version)

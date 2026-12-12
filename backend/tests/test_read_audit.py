@@ -1,0 +1,98 @@
+"""Registro de lecturas de la ficha clínica con AUDIT_READS (D-06)."""
+
+from collections.abc import Iterator
+from typing import Any
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+from app.shared.config import Settings
+from tests.conftest import UserFactory, bearer, login, requires_database, run_sql
+from tests.test_clinical import ODONTOGRAM
+from tests.test_imaging import PNG
+from tests.test_patients import patient_body
+
+
+@pytest.fixture
+def audited(settings: Settings, clean_database: None) -> Iterator[TestClient]:
+    with TestClient(create_app(settings.model_copy(update={"audit_reads": True}))) as client:
+        yield client
+
+
+def viewed() -> list[tuple[Any, ...]]:
+    return run_sql(
+        "SELECT entity_type, entity_id, details, ip FROM audit_log "
+        "WHERE action = 'record_viewed' ORDER BY occurred_at"
+    )
+
+
+def new_patient(client: TestClient, headers: dict[str, str]) -> str:
+    response = client.post("/api/v1/patients", json=patient_body(first_name="Ana"), headers=headers)
+    assert response.status_code == 201, response.text
+    patient_id: str = response.json()["patient"]["id"]
+    return patient_id
+
+
+@requires_database
+def test_cada_lectura_de_la_ficha_queda_registrada(
+    audited: TestClient, make_user: UserFactory
+) -> None:
+    make_user()
+    admin = bearer(login(audited))
+    patient_id = new_patient(audited, admin)
+    base = f"/api/v1/patients/{patient_id}"
+    clinical = f"/api/v1/clinical/patients/{patient_id}"
+    for url in (base, f"{base}/history", f"{base}/consents", f"{clinical}/odontogram"):
+        assert audited.get(url, headers=admin).status_code == 200, url
+    version = audited.put(f"{clinical}/odontogram", json={"data": ODONTOGRAM}, headers=admin)
+    assert version.status_code == 201, version.text
+    version_id = version.json()["id"]
+    assert (
+        audited.get(f"/api/v1/clinical/odontogram/versions/{version_id}", headers=admin)
+    ).status_code == 200
+    image = audited.post(
+        f"{base}/images",
+        files={"file": ("pano.png", PNG, "application/octet-stream")},
+        data={"kind": "radiografia_panoramica"},
+        headers=admin,
+    )
+    assert image.status_code == 201, image.text
+    assert audited.get(image.json()["content_url"], headers=admin).status_code == 200
+
+    rows = viewed()
+    assert {(row[0], row[1]) for row in rows} == {("patient", patient_id)}
+    assert [row[2]["resource"] for row in rows] == [
+        "patient",
+        "history",
+        "consents",
+        "odontogram",
+        "odontogram",
+        "image_content",
+    ]
+    assert rows[4][2]["record_id"] == version_id
+    assert rows[5][2]["record_id"] == image.json()["id"]
+    # Solo nombres de partes e ids: nada del contenido de la ficha.
+    assert "Ana" not in str(rows) and "pano" not in str(rows)
+    assert all(row[3] for row in rows)
+
+
+@requires_database
+def test_una_lectura_que_falla_no_se_registra(audited: TestClient, make_user: UserFactory) -> None:
+    make_user()
+    admin = bearer(login(audited))
+    assert audited.get(f"/api/v1/patients/{uuid4()}", headers=admin).status_code == 404
+    assert audited.get(f"/api/v1/clinical/evolutions/{uuid4()}", headers=admin).status_code == 404
+    assert viewed() == []
+
+
+@requires_database
+def test_sin_audit_reads_no_se_registran_lecturas(
+    client: TestClient, make_user: UserFactory
+) -> None:
+    make_user()
+    admin = bearer(login(client))
+    patient_id = new_patient(client, admin)
+    assert client.get(f"/api/v1/patients/{patient_id}", headers=admin).status_code == 200
+    assert viewed() == []

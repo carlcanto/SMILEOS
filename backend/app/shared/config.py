@@ -118,6 +118,9 @@ class Settings(BaseSettings):
     trusted_proxies: Annotated[list[str], NoDecode] = []
     # Publica /docs y /openapi.json [POR CONFIRMAR, D-53].
     api_docs: bool = True
+    # Registrar en la bitácora cada lectura de la ficha clínica (quién vio qué paciente).
+    # Apagado por defecto [POR CONFIRMAR, D-06].
+    audit_reads: bool = False
     # Funciones que el frontend consulta en GET /api/v1/config/public.
     feature_patient_portal: bool = False
     # Aplica las migraciones al arrancar la API. Pensado para la nube, donde no hay una

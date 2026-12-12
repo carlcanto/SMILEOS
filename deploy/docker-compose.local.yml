@@ -36,6 +36,7 @@ x-backend-env: &backend-env
   # nginx llega desde la red interna de Docker: se cree su X-Forwarded-For.
   TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12,192.168.0.0/16,10.0.0.0/8}
   API_DOCS: ${API_DOCS:-true}
+  AUDIT_READS: ${AUDIT_READS:-false}
 
 services:
   db:
