@@ -817,6 +817,7 @@ con la versión del servidor).
    sin "skipped", y el job `dependencias` está en verde.
 2. En el paso "Vulnerabilidades conocidas en las dependencias del frontend" se ven las 6
    que hay hoy (1 crítica en `quasar`). No bloquea; es para Virgilio.
+
 ## nginx responde el bloqueo de login en JSON
 
 **Rama:** `cc/feat-nginx-429-json`
