@@ -13,6 +13,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.shared.domain import DomainError
+from app.shared.validation_messages import spanish_message
 
 logger = logging.getLogger("app.errors")
 
@@ -180,7 +181,11 @@ def register_error_handlers(app: FastAPI) -> None:
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
         # Se devuelve dónde y qué falló, nunca el valor recibido (puede ser un dato clínico).
         details = [
-            {"loc": [str(part) for part in err["loc"]], "type": err["type"], "msg": err["msg"]}
+            {
+                "loc": [str(part) for part in err["loc"]],
+                "type": err["type"],
+                "msg": spanish_message(err),
+            }
             for err in exc.errors()
         ]
         return error_response(

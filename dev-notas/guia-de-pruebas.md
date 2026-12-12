@@ -1442,3 +1442,25 @@ español.
 2. **Se espera:** 422 con el mensaje "El campo «nombre» no puede quedar vacío."
 3. Editar un producto de inventario con `{"unit_cost": null}`.
 4. **Se espera:** "El campo «costo unitario» no puede quedar vacío."
+
+## Detalle de los errores 422 en español
+
+### Qué cambió
+
+Cuando los datos enviados no pasan la validación, cada elemento de `details` trae `loc`,
+`type` y `msg`. El `msg` venía en inglés ("Input should be a valid integer"). Ahora los
+errores comunes se explican en español: campo faltante, texto muy corto o muy largo, número
+fuera de rango, fecha, hora o identificador mal escrito, valor no permitido (con la lista de
+valores aceptados) y campo que no se acepta. Los mensajes de las validaciones propias, como
+"Hay dientes repetidos.", ya no llevan delante el texto "Value error,". Un tipo de error no
+previsto conserva el mensaje original. El valor enviado nunca aparece en el mensaje; solo los
+límites del esquema. `type` no cambia, así que el frontend puede seguir usándolo.
+
+### Qué probar
+
+1. Crear un paciente con `POST /api/v1/patients` sin `first_name`.
+2. **Se espera:** 422 `validation_error` y en `details` el `msg` "Falta este campo." con
+   `loc` `["body", "first_name"]`.
+3. Pedir una cita con `GET /api/v1/appointments/no-es-un-id`.
+4. **Se espera:** `msg` "Se esperaba un identificador válido." y el texto `no-es-un-id` no
+   aparece en la respuesta.
