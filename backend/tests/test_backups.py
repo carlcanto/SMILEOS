@@ -88,11 +88,14 @@ def _counts(text: str) -> dict[str, int]:
 
 @pytest.fixture
 def pg_tools() -> None:
+    # En CI (REQUIRE_PG_TOOLS=1) la falta de herramientas es un error: la restauración
+    # tiene que quedar probada en cada corrida, no saltada.
+    stop = pytest.fail if os.environ.get("REQUIRE_PG_TOOLS") == "1" else pytest.skip
     major = _client_major()
     if major is None:
-        pytest.skip("No están pg_dump y pg_restore")
+        stop("No están pg_dump y pg_restore")
     if major != _server_major():
-        pytest.skip("pg_dump no es de la misma versión mayor que el servidor")
+        stop("pg_dump no es de la misma versión mayor que el servidor")
 
 
 @requires_database
