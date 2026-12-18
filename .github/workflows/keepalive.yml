@@ -1,0 +1,47 @@
+name: Mantener activa la demo en la nube
+
+# En la nube (planes gratis) Render duerme la API a los 15 minutos sin visitas y Supabase
+# pausa el proyecto tras 7 días sin actividad. Este flujo llama a /health/ready, que despierta
+# la API y ejecuta un SELECT 1 en la base, tres veces por semana.
+#
+# GitHub ejecuta los flujos programados solo desde la rama por defecto (main) y los desactiva
+# tras 60 días sin actividad en el repositorio.
+
+on:
+  schedule:
+    # Lunes, miércoles y viernes a las 13:00 UTC (8:00 en Panamá): nunca pasan más de 3 días.
+    - cron: "0 13 * * 1,3,5"
+  workflow_dispatch:
+  push:
+    # Corre una vez cuando cambia este archivo, para comprobarlo sin esperar al horario.
+    branches: [cc/dev, "cc/feat-keepalive"]
+    paths: [".github/workflows/keepalive.yml"]
+
+permissions: {}
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      API_URL: https://smileos-api.onrender.com
+    steps:
+      - name: Despertar la API y tocar la base
+        run: |
+          # La API dormida tarda cerca de un minuto en arrancar: hasta 8 intentos, 30 s entre cada uno.
+          for intento in $(seq 1 8); do
+            codigo=$(curl -sS -o respuesta.json -w '%{http_code}' --max-time 90 "$API_URL/health/ready" || echo 000)
+            echo "Intento $intento: HTTP $codigo"
+            if [ "$codigo" = "200" ] && grep -q '"database":"up"' respuesta.json; then
+              cat respuesta.json; echo
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "La API o la base no respondieron tras 8 intentos." >&2
+          cat respuesta.json 2>/dev/null || true
+          exit 1

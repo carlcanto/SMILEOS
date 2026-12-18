@@ -1791,3 +1791,33 @@ comportamiento.
    el servidor rechace.
 2. **Se espera:** al procesarse la cola, la campana muestra una alerta de notificación
    fallida, y `GET /api/v1/notifications` muestra el mensaje `dead` con el motivo.
+
+## Mantener activa la demo en la nube
+
+### Qué cambió
+
+Un flujo nuevo de GitHub Actions, `.github/workflows/keepalive.yml`. Llama a
+`https://smileos-api.onrender.com/health/ready` los lunes, miércoles y viernes a las 13:00 UTC
+(8:00 en Panamá). Esa llamada despierta la API de Render (se duerme a los 15 minutos sin
+visitas) y hace un `SELECT 1` en la base, para que Supabase no pause el proyecto (lo pausa tras
+7 días sin actividad). Reintenta hasta 8 veces, 30 s entre cada una, porque la API dormida
+tarda cerca de un minuto en arrancar. No usa secretos. No cambia el backend ni el frontend.
+
+Límites de GitHub que hay que tener presentes:
+
+- Los flujos programados corren **solo desde la rama por defecto (`main`)**. Mientras el
+  archivo esté solo en `cc/dev`, el horario no corre; corre una vez cuando el archivo cambia en
+  `cc/dev` o `cc/feat-keepalive` (disparador `push` limitado a ese archivo).
+- GitHub **desactiva los flujos programados tras 60 días sin actividad** en el repositorio
+  (commits, pull requests, etc.). Si pasa, en la pestaña Actions aparece el aviso y se reactiva
+  con **Enable workflow**.
+
+### Qué probar
+
+1. En GitHub, pestaña **Actions** → **Mantener activa la demo en la nube**: la ejecución
+   disparada por el push de este archivo.
+2. **Se espera:** el paso termina en verde y muestra
+   `{"status":"ok","database":"up","profile":"cloud"}`. En los logs de Render aparece la
+   petición `GET /health/ready` con 200.
+3. Una vez en `main`, **Run workflow** permite lanzarlo a mano; los lunes, miércoles y viernes
+   corre solo.
