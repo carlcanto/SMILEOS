@@ -13,9 +13,9 @@ from collections.abc import Iterable
 
 from app.migrations import upgrade_to_head
 from app.modules.identity.composition import build_runtime, make_create_user
-from app.modules.identity.domain.entities import Role, User
+from app.modules.identity.domain.entities import Gender, Role, User
 from app.shared.config import Settings, get_settings
-from app.shared.db import create_engine, create_session_factory
+from app.shared.db import create_session_factory, engine_for
 from app.shared.domain import DomainError, RequestContext
 
 
@@ -26,8 +26,9 @@ async def create_user(
     full_name: str,
     password: str,
     roles: Iterable[Role],
+    gender: Gender | None = None,
 ) -> User:
-    engine = create_engine(settings.database_url)
+    engine = engine_for(settings)
     try:
         async with create_session_factory(engine)() as session:
             return await make_create_user(session, build_runtime(settings)).execute(
@@ -36,6 +37,7 @@ async def create_user(
                 full_name=full_name,
                 password=password,
                 roles=roles,
+                gender=gender,
                 ctx=RequestContext(),
                 via="cli",
             )

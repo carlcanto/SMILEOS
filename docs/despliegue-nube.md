@@ -113,6 +113,27 @@ todavía no llama a la API (muestra datos de prueba); se verá igual hasta que s
    | `BOOTSTRAP_ADMIN_PASSWORD` | Su contraseña (mínimo 10 caracteres) |
    | `CORS_ORIGINS` | La URL de Vercel del paso 2.4, exacta: `https://<proyecto>.vercel.app` (sin barra final) |
    | `LOG_LEVEL` | `INFO` |
+   | `TRUSTED_PROXIES` | `*` (la API solo se alcanza por el proxy de Render). Sin esta variable la bitácora registra la IP del proxy y no hay límite de intentos por IP, solo por cuenta |
+
+   Para los módulos S5 a S7 (si faltan, la API arranca igual, pero esa parte no funciona):
+
+   | Variable | Valor | Si falta |
+   | --- | --- | --- |
+   | `STORAGE_BACKEND` | `supabase` | Las imágenes se guardan en el disco del contenedor y se pierden en cada despliegue |
+   | `SUPABASE_URL` | *Project Settings → API → Project URL* (`https://<ref>.supabase.co`) | Las imágenes responden 503 |
+   | `SUPABASE_SERVICE_ROLE_KEY` | La clave `service_role` de la misma página (secreta: solo en Render, nunca en Vercel) | Las imágenes responden 503 |
+   | `CLINIC_NAME` | El nombre que sale en los comprobantes | El comprobante dice "Clínica dental" |
+   | `WORKER_IN_API` | `true` (Render Free no tiene un proceso aparte para la cola) | Los recordatorios quedan pendientes y nunca salen |
+   | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | Los datos del servidor de correo | Solo hay alertas en pantalla, sin correos |
+
+   El resto (`STORAGE_BUCKET`, `MAX_UPLOAD_MB`, `CLINIC_TAX_ID`, `CLINIC_ADDRESS`,
+   `CLINIC_PHONE`, `CLINIC_TIMEZONE`, `SMTP_STARTTLS`, `SMTP_SSL`, `WORKER_POLL_SECONDS`, `AUDIT_READS`,
+   `DATABASE_CONNECT_TIMEOUT_SECONDS`, `DATABASE_COMMAND_TIMEOUT_SECONDS`) tiene
+   un valor por defecto razonable. Todas están comentadas en `deploy/env/.env.cloud.example`, y la lista completa, con qué hace cada una, está en [variables-de-entorno.md](variables-de-entorno.md).
+
+   Opcionales (S9): `LOGIN_MAX_FAILURES` (5), `LOGIN_IP_MAX_FAILURES` (30),
+   `LOGIN_WINDOW_MINUTES` (15), `LOGIN_LOCKOUT_MINUTES` (15) y `API_DOCS` (`true`; `false`
+   apaga `/docs`).
 
    No definir `PORT`: Render lo asigna solo.
 

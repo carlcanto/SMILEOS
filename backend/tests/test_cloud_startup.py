@@ -85,6 +85,7 @@ def test_la_api_crea_todas_las_tablas_en_una_base_vacia(
         ("admin",),
         ("odontologo",),
         ("recepcion",),
+        ("soporte",),
     ]
 
 
@@ -94,7 +95,7 @@ def test_arrancar_varias_veces_no_falla_ni_duplica(
     for _ in range(3):
         with TestClient(create_app(cloud_settings(settings))):
             pass
-    assert run_sql("SELECT count(*) FROM roles")[0][0] == 3
+    assert run_sql("SELECT count(*) FROM roles")[0][0] == 4
     assert run_sql("SELECT version_num FROM alembic_version") == [(HEAD,)]
 
 

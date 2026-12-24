@@ -21,6 +21,7 @@ NEW_USER: dict[str, Any] = {
     "full_name": "  Ana Recepción ",
     "password": "contrasena-recepcion-1",
     "roles": ["recepcion"],
+    "gender": "femenino",
 }
 
 
@@ -138,7 +139,7 @@ def test_listado_con_paginacion_y_filtro(client: TestClient, make_user: UserFact
 def test_listado_de_roles(client: TestClient, make_user: UserFactory) -> None:
     headers = admin_headers(client, make_user)
     roles = client.get("/api/v1/roles", headers=headers).json()
-    assert [role["code"] for role in roles] == ["admin", "odontologo", "recepcion"]
+    assert [role["code"] for role in roles] == ["admin", "odontologo", "recepcion", "soporte"]
     assert all(role["description"] for role in roles)
 
 
@@ -150,7 +151,7 @@ def test_editar_nombre_y_roles(client: TestClient, make_user: UserFactory) -> No
     user_id = client.post("/api/v1/users", json=NEW_USER, headers=headers).json()["id"]
     response = client.patch(
         f"/api/v1/users/{user_id}",
-        json={"full_name": "Ana María", "roles": ["recepcion", "odontologo"]},
+        json={"full_name": "Ana María", "roles": ["recepcion", "odontologo"], "gender": "femenino"},
         headers=headers,
     )
     assert response.status_code == 200
@@ -263,3 +264,72 @@ def test_editar_sin_cambios_no_genera_auditoria(client: TestClient, make_user: U
         headers=headers,
     )
     assert run_sql("SELECT count(*) FROM audit_log")[0][0] == before
+
+
+# --- género y directorio de odontólogos ---------------------------------------------------------
+
+
+def test_el_genero_solo_es_obligatorio_para_odontologos(
+    client: TestClient, make_user: UserFactory
+) -> None:
+    headers = admin_headers(client, make_user)
+    sin_genero = {k: v for k, v in NEW_USER.items() if k != "gender"}
+
+    recepcion = client.post("/api/v1/users", json=sin_genero, headers=headers)
+    assert recepcion.status_code == 201
+
+    odontologo = client.post(
+        "/api/v1/users",
+        json={**sin_genero, "email": "doctor@example.com", "roles": ["odontologo"]},
+        headers=headers,
+    )
+    assert odontologo.status_code == 422
+    assert odontologo.json()["error"]["code"] == "gender_required"
+
+
+def test_dar_el_rol_de_odontologo_pide_el_genero(
+    client: TestClient, make_user: UserFactory
+) -> None:
+    headers = admin_headers(client, make_user)
+    sin_genero = {k: v for k, v in NEW_USER.items() if k != "gender"}
+    user_id = client.post("/api/v1/users", json=sin_genero, headers=headers).json()["id"]
+    url = f"/api/v1/users/{user_id}"
+
+    missing = client.patch(url, json={"roles": ["recepcion", "odontologo"]}, headers=headers)
+    assert missing.status_code == 422 and missing.json()["error"]["code"] == "gender_required"
+    unchanged = run_sql("SELECT role_code FROM user_roles WHERE user_id = :id", id=user_id)
+    assert unchanged == [("recepcion",)]
+
+    given = client.patch(
+        url, json={"roles": ["odontologo"], "gender": "masculino"}, headers=headers
+    )
+    assert given.status_code == 200, given.text
+    assert given.json()["roles"] == ["odontologo"] and given.json()["gender"] == "masculino"
+    changed = client.patch(url, json={"gender": "femenino"}, headers=headers)
+    assert changed.status_code == 200 and changed.json()["gender"] == "femenino"
+
+
+def test_el_directorio_lista_solo_odontologos_activos_con_genero(
+    client: TestClient, make_user: UserFactory
+) -> None:
+    headers = admin_headers(client, make_user)
+    for email, gender in (("doctora@example.com", "femenino"), ("doctor@example.com", "masculino")):
+        created = client.post(
+            "/api/v1/users",
+            json={**NEW_USER, "email": email, "roles": ["odontologo"], "gender": gender},
+            headers=headers,
+        )
+        assert created.status_code == 201
+    client.post("/api/v1/users", json=NEW_USER, headers=headers)  # recepción: no aparece
+    inactivo = client.post(
+        "/api/v1/users",
+        json={**NEW_USER, "email": "baja@example.com", "roles": ["odontologo"]},
+        headers=headers,
+    ).json()
+    client.post(f"/api/v1/users/{inactivo['id']}/deactivate", headers=headers)
+
+    listing = client.get("/api/v1/directory/dentists", headers=headers)
+
+    assert listing.status_code == 200
+    assert sorted(d["gender"] for d in listing.json()) == ["femenino", "masculino"]
+    assert client.get("/api/v1/directory/dentists").status_code == 401

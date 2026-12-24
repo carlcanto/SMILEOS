@@ -23,5 +23,6 @@ COPY app ./app
 USER app
 EXPOSE 8000
 # api y worker usan esta misma imagen; el worker cambia el comando (python -m app.worker).
-# Render inyecta PORT; en local se usa 8000.
-CMD ["sh", "-c", "exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port ${PORT:-8000}"]
+# Render inyecta PORT; en local se usa 8000. Las cabeceras de proxy las lee la app
+# según TRUSTED_PROXIES, no uvicorn.
+CMD ["sh", "-c", "exec uvicorn app.main:create_app --factory --no-proxy-headers --host 0.0.0.0 --port ${PORT:-8000}"]

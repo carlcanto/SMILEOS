@@ -12,13 +12,15 @@ dependencies = [
     "alembic>=1.14",
     "argon2-cffi>=25.1.0",
     "pyjwt>=2.15.1",
+    "httpx>=0.28",
+    "python-multipart>=0.0.20",
+    "fpdf2>=2.9.0",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=8.3",
     "pytest-cov>=6.0",
-    "httpx>=0.28",
     "ruff>=0.8",
     "mypy>=1.13",
 ]

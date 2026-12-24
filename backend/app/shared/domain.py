@@ -10,10 +10,12 @@ class DomainError(Exception):
     y los casos de uso no conocen HTTP.
     """
 
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(self, code: str, message: str, *, retry_after: int | None = None) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
+        # Segundos que el cliente debe esperar antes de reintentar (cabecera Retry-After).
+        self.retry_after = retry_after
 
 
 @dataclass(frozen=True)
@@ -22,3 +24,14 @@ class RequestContext:
 
     ip: str | None = None
     request_id: str | None = None
+
+
+class RetryableConflict(Exception):
+    """Dos transacciones se bloquearon entre sí y la base abortó una (por ejemplo, dos
+    citas simultáneas en el mismo horario). Repetir el caso de uso da el resultado real:
+    la otra transacción ya terminó."""
+
+
+# Lo que la base reporta como choque entre transacciones: bloqueo mutuo y fallo de
+# serialización. Ambos se resuelven repitiendo la transacción.
+RETRYABLE_SQLSTATES = frozenset({"40P01", "40001"})

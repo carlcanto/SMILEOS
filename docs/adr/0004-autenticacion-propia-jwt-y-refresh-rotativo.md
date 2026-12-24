@@ -6,8 +6,8 @@
 ## Contexto
 
 El sistema guarda datos clínicos y corre en dos perfiles. En el perfil local no existe
-Supabase, así que la autenticación no puede depender de él. Hay tres roles fijos
-(`admin`, `odontologo`, `recepcion`) y un usuario puede tener más de uno.
+Supabase, así que la autenticación no puede depender de él. El catálogo incluye los roles
+`admin`, `odontologo`, `recepcion` y `soporte`; un usuario puede tener más de uno.
 
 ## Opciones consideradas
 
@@ -26,7 +26,10 @@ Supabase, así que la autenticación no puede depender de él. Hay tres roles fi
 - **Refresco**: cadena aleatoria opaca de 48 bytes, vigente 7 días (`REFRESH_TOKEN_DAYS`). En
   la base solo se guarda su SHA-256, así que una filtración de la tabla no sirve para
   iniciar sesión. Se **rota** en cada uso. Si un token ya usado vuelve a presentarse (señal
-  de posible robo) se revocan todas las sesiones del usuario y se audita el evento.
+  de posible robo) se revocan todas las sesiones del usuario y se audita el evento. La
+  revocación al rotar es atómica (`UPDATE ... WHERE revoked_at IS NULL`): si dos
+  peticiones presentan el mismo token a la vez, solo una lo revoca y la otra se trata
+  como reuso. El frontend ya agrupa los refrescos de una misma pestaña en uno solo.
 - **Contraseñas**: Argon2id con los parámetros por defecto de `argon2-cffi`; se recalculan al
   iniciar sesión si los parámetros cambian. Mínimo 10 caracteres, máximo 128, sin reglas de
   composición. Un correo inexistente tarda lo mismo que una contraseña errónea y la
@@ -43,9 +46,9 @@ Supabase, así que la autenticación no puede depender de él. Hay tres roles fi
 
 ## Consecuencias
 
-- El frontend debe guardar los tokens, enviar `Authorization: Bearer` y renovar con
-  `/api/v1/auth/refresh` al recibir un 401. Dónde guardarlos (memoria, `localStorage`) y el
-  riesgo de XSS se deciden con el autor del frontend **[POR CONFIRMAR]**.
+- El frontend mantiene ambos tokens solo en memoria, envía `Authorization: Bearer` y renueva
+  con `/api/v1/auth/refresh` al recibir un 401. Al recargar la página, la persona debe iniciar
+  sesión de nuevo; así se evita restaurar automáticamente una sesión guardada en el navegador.
 - Dos pestañas que renuevan a la vez con el mismo token pueden disparar la detección de
   reuso y cerrar la sesión; el frontend debe serializar la renovación.
 - La limitación de intentos de inicio de sesión queda para el sprint de endurecimiento (S9).

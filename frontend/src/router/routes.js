@@ -23,6 +23,11 @@ const routes = [
             component: () => import('pages/dashboard/TreatmentPlanPage.vue'),
           },
           { path: 'reportes', component: () => import('pages/dashboard/ReportsPage.vue') },
+          {
+            path: 'usuarios',
+            component: () => import('pages/dashboard/UsersPage.vue'),
+            meta: { requiresRole: 'admin' },
+          },
         ],
       },
     ],

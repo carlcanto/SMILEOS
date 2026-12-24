@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, cc/dev]
+    branches: [main, cc/dev, "cc/feat-**"]
   pull_request:
 
 jobs:
@@ -30,11 +30,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+      - name: Herramientas de Postgres 16 para la prueba de respaldos
+        run: |
+          # El servidor de pruebas es Postgres 16; pg_dump tiene que ser de la misma versión
+          # mayor, y la imagen de Ubuntu del runner puede traer otra. Se usa el repositorio
+          # oficial de PostgreSQL (PGDG).
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-16
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
       - run: uv sync --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run mypy app tests
-      - run: uv run pytest --cov=app --cov-fail-under=80
+      - run: uv run mypy app tests scripts
+      - run: uv run pytest -rs --cov=app --cov-fail-under=80
+        env:
+          REQUIRE_PG_TOOLS: "1"
 
   frontend:
     runs-on: ubuntu-latest
@@ -52,10 +63,71 @@ jobs:
       - run: npm run lint
       - run: npm run build
 
-  images:
+  dependencias:
     runs-on: ubuntu-latest
-    needs: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t smileos-backend:ci backend
-      - run: docker build -t smileos-frontend:ci -f frontend/Dockerfile .
+      - uses: astral-sh/setup-uv@v6
+      - name: Vulnerabilidades conocidas en las dependencias del backend
+        working-directory: backend
+        run: |
+          uv export --frozen --no-dev --no-hashes --format requirements-txt > "$RUNNER_TEMP/requisitos.txt"
+          uvx pip-audit --requirement "$RUNNER_TEMP/requisitos.txt" --disable-pip --no-deps
+      # Solo los hallazgos de severidad media o alta detienen el CI; los bajos son los assert
+      # internos y nombres como ACCESS_TOKEN_TYPE, revisados a mano.
+      - name: Análisis estático de seguridad del backend
+        working-directory: backend
+        run: uvx bandit==1.9.4 --recursive app scripts --quiet --severity-level medium
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # El frontend es de Virgilio: aquí solo se informa, no bloquea (D-57).
+      - name: Vulnerabilidades conocidas en las dependencias del frontend (informativo)
+        working-directory: frontend
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
+
+  # Levanta el stack local completo (el mismo compose que se usa en la clínica), corre las
+  # migraciones, crea un administrador y comprueba la instalación por nginx y por la API.
+  stack:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    defaults:
+      run:
+        working-directory: deploy
+    env:
+      COMPOSE_FILE: docker-compose.local.yml
+      ADMIN_EMAIL: admin@ci.local
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Archivo .env con secretos de un solo uso
+        run: |
+          cp env/.env.local.example .env
+          sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 16)|" .env
+          sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -hex 32)|" .env
+          password="Ci-$(openssl rand -hex 12)"
+          echo "::add-mask::$password"
+          echo "ADMIN_PASSWORD=$password" >> "$GITHUB_ENV"
+      - name: Construir las imágenes
+        run: docker compose build
+      - name: Base de datos y migraciones
+        run: |
+          docker compose up -d --wait db
+          docker compose run --rm api alembic upgrade head
+      - name: Levantar api, worker y web
+        run: docker compose up -d --wait --wait-timeout 300
+      - name: Primer administrador
+        run: docker compose run --rm -e ADMIN_PASSWORD api python -m app.cli create-admin --email "$ADMIN_EMAIL" --name "Administrador CI"
+      - name: Verificación por nginx
+        run: VERIFY_EMAIL="$ADMIN_EMAIL" VERIFY_PASSWORD="$ADMIN_PASSWORD" ./verify.sh http://localhost --full
+      - name: Recorrido de la API
+        working-directory: backend
+        run: uv run --frozen python scripts/recorrido.py --email "$ADMIN_EMAIL"
+      - name: El worker sigue corriendo
+        run: |
+          test "$(docker compose ps --status running --quiet worker | wc -l)" = "1"
+          docker compose logs worker | grep -q worker_started
+      - name: Logs si algo falló
+        if: failure()
+        run: docker compose logs --no-color --tail 200

@@ -14,3 +14,22 @@ __pycache__/
 # Sistema operativo y editores
 .DS_Store
 .thumbs.db
+
+# Dependencias y compilados
+node_modules/
+dist/
+.quasar/
+
+# Herramientas de agentes (locales)
+.opencode/
+.specify/
+/AGENTS.md
+/.github/copilot-instructions.md
+
+# Notas, especificaciones y documentos personales
+/vault/
+/specs/
+/doc.save
+/.github/SmileOS*
+# Informes de ZAP (S9)
+deploy/zap-informe/

@@ -12,7 +12,7 @@ from sqlalchemy import text
 
 from app.cli import create_user
 from app.main import create_app
-from app.modules.identity.domain.entities import Role, User
+from app.modules.identity.domain.entities import Gender, Role, User
 from app.shared.config import Settings, get_settings
 from app.shared.db import create_engine
 
@@ -75,14 +75,19 @@ def migrated_database() -> None:
 
 @pytest.fixture
 def clean_database(migrated_database: None) -> None:
-    run_sql("TRUNCATE refresh_tokens, user_roles, audit_log, users RESTART IDENTITY CASCADE")
+    run_sql(
+        "TRUNCATE refresh_tokens, user_roles, audit_log, users, notification_outbox, rooms,"
+        " procedure_catalog, login_throttle,"
+        " patients RESTART IDENTITY CASCADE"
+    )
 
 
 @pytest.fixture
-def settings() -> Settings:
+def settings(tmp_path: Path) -> Settings:
     return Settings(
         database_url=TEST_DATABASE_URL or UNREACHABLE_DATABASE_URL,
         jwt_secret=TEST_JWT_SECRET,
+        storage_local_path=str(tmp_path / "uploads"),
         _env_file=None,
     )
 
@@ -114,8 +119,17 @@ def make_user(settings: Settings, clean_database: None) -> UserFactory:
         password: str = DEFAULT_PASSWORD,
         full_name: str = "Persona de Prueba",
     ) -> User:
+        assigned_roles = tuple(roles)
+        gender = Gender.MASCULINO if Role.ODONTOLOGO in assigned_roles else None
         return asyncio.run(
-            create_user(settings, email=email, full_name=full_name, password=password, roles=roles)
+            create_user(
+                settings,
+                email=email,
+                full_name=full_name,
+                password=password,
+                roles=assigned_roles,
+                gender=gender,
+            )
         )
 
     return factory

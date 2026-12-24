@@ -1,12 +1,18 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import jwt
 from fastapi.testclient import TestClient
 
+from app.modules.identity.composition import build_runtime, make_refresh
 from app.modules.identity.domain.entities import Role
+from app.shared.config import Settings
+from app.shared.db import create_engine, create_session_factory
+from app.shared.domain import DomainError, RequestContext
 from tests.conftest import (
     DEFAULT_PASSWORD,
+    TEST_DATABASE_URL,
     TEST_JWT_SECRET,
     UserFactory,
     bearer,
@@ -195,6 +201,40 @@ def test_reusar_un_refresh_ya_usado_revoca_todas_las_sesiones(
     # ...y el token nuevo, que era legítimo, también queda revocado.
     assert refresh(client, second["refresh_token"]) == 401
     assert "refresh_reuse_detected" in audit_actions()
+
+
+def test_el_mismo_refresh_a_la_vez_no_abre_dos_sesiones(
+    client: TestClient, make_user: UserFactory, settings: Settings
+) -> None:
+    """Dos peticiones simultáneas con el mismo token: una gana y la otra cuenta como
+    reutilización. Antes las dos podían recibir una sesión nueva y válida."""
+    make_user()
+    token = login(client)["refresh_token"]
+    runtime = build_runtime(settings)
+    assert TEST_DATABASE_URL is not None
+
+    async def run() -> list[object]:
+        engine = create_engine(TEST_DATABASE_URL)
+        factory = create_session_factory(engine)
+
+        async def attempt() -> object:
+            async with factory() as session:
+                return await make_refresh(session, runtime).execute(token, RequestContext())
+
+        try:
+            return list(
+                await asyncio.gather(*(attempt() for _ in range(5)), return_exceptions=True)
+            )
+        finally:
+            await engine.dispose()
+
+    results = asyncio.run(run())
+    sessions = [r for r in results if not isinstance(r, BaseException)]
+    rejected = [r for r in results if isinstance(r, DomainError)]
+    assert len(sessions) == 1 and len(rejected) == 4, results
+    assert "refresh_reuse_detected" in audit_actions()
+    # La reutilización revoca también la sesión que ganó.
+    assert run_sql("SELECT count(*) FROM refresh_tokens WHERE revoked_at IS NULL") == [(0,)]
 
 
 def test_refresh_desconocido_o_expirado_se_rechaza(

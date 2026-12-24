@@ -6,6 +6,7 @@ import dayGridPlugin from '@fullcalendar/daygrid'
 import timeGridPlugin from '@fullcalendar/timegrid'
 import interactionPlugin from '@fullcalendar/interaction'
 import esLocale from '@fullcalendar/core/locales/es'
+import { api } from 'src/services/session'
 
 // Estados de las citas
 const STATUS = {
@@ -159,12 +160,11 @@ const cancelTarget = ref(null)
 const cancelFromEdit = ref(false)
 const rescheduleReason = ref('')
 
-const dentists = [
-  { id: 'dentist-1', name: 'Dra. Valeria Gómez' },
-  { id: 'dentist-2', name: 'Dr. Andrés Castillo' },
-  { id: 'dentist-3', name: 'Dra. Camila Ríos' },
-]
-const dentistOptions = dentists.map((dentist) => ({ label: dentist.name, value: dentist.id }))
+const dentists = ref([])
+const dentistOptions = computed(() => dentists.value.map((dentist) => ({
+  label: dentist.name,
+  value: dentist.id,
+})))
 const reasons = [
   'Consulta general', 'Limpieza dental', 'Dolor dental', 'Extracción', 'Ortodoncia',
   'Endodoncia', 'Restauración', 'Revisión odontológica', 'Otro',
@@ -185,6 +185,10 @@ const reasonOptions = reasons.map((reason) => ({
   label: `${reason} · ${new Intl.NumberFormat('es-PA', { style: 'currency', currency: 'USD' }).format(reasonEstimates[reason])}`,
   value: reason,
 }))
+const estimatedPriceTotal = computed(() => appointmentForm.value.reasons.reduce(
+  (total, reason) => total + (reasonEstimates[reason] ?? 0),
+  0,
+))
 const appointmentStatuses = [
   { label: 'Confirmada', value: 'confirmada' },
   { label: 'Reprogramada', value: 'reprogramada' },
@@ -214,9 +218,8 @@ function emptyAppointmentForm() {
     startTime: '08:00',
     endTime: '08:30',
     dentistId: '',
-    reason: '',
+    reasons: [],
     otherReason: '',
-    estimatedPrice: 0,
     treatmentType: '',
     description: '',
     observations: '',
@@ -261,7 +264,13 @@ function normalizePatient(patient) {
 
 function normalizeAppointment(appointment) {
   const statusMap = { confirmed: 'confirmada', pending: 'confirmada', cancelled: 'cancelada', rescheduled: 'reprogramada', completed: 'atendida' }
-  const dentist = dentists.find((item) => item.id === appointment.dentistId)
+  const dentist = dentists.value.find((item) => item.id === appointment.dentistId)
+  const selectedReasons = Array.isArray(appointment.reasons) && appointment.reasons.length
+    ? appointment.reasons
+    : [appointment.reason || 'Consulta general']
+  const reasonLabel = selectedReasons
+    .map((reason) => reason === 'Otro' ? appointment.otherReason || 'Otro' : reason)
+    .join(' · ')
   return {
     ...appointment,
     start: new Date(appointment.start),
@@ -271,8 +280,10 @@ function normalizeAppointment(appointment) {
     dentistId: appointment.dentistId || 'dentist-1',
     dentistName: appointment.dentistName || dentist?.name || 'Odontólogo por asignar',
     status: statusMap[appointment.status] || appointment.status || 'confirmada',
-    reason: appointment.reason || 'Consulta general',
-    estimatedPrice: Number(appointment.estimatedPrice ?? reasonEstimates[appointment.reason] ?? 0),
+    reasons: selectedReasons,
+    reason: reasonLabel,
+    otherReason: appointment.otherReason || '',
+    estimatedPrice: selectedReasons.reduce((total, reason) => total + (reasonEstimates[reason] ?? 0), 0),
     treatmentType: appointment.treatmentType || '',
     description: appointment.description || '',
     observations: appointment.observations || '',
@@ -282,7 +293,9 @@ function normalizeAppointment(appointment) {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
+  await loadDentists()
+
   try {
     const savedPatients = JSON.parse(localStorage.getItem(PATIENT_STORAGE_KEY) || 'null')
     patientRecords.value = Array.isArray(savedPatients) && savedPatients.length
@@ -324,7 +337,7 @@ function formatMoney(value) {
 
 // Convierte las citas al formato que entiende FullCalendar.
 const calendarEvents = computed(() =>
-  appointments.value.map((appointment) => {
+  appointments.value.filter((appointment) => !appointment.hiddenFromCalendar).map((appointment) => {
     const status = STATUS[appointment.status] || STATUS.confirmada
 
     return {
@@ -342,6 +355,8 @@ const calendarEvents = computed(() =>
         patientCode: appointment.patientCode,
         status: appointment.status,
         reason: appointment.reason,
+        reasons: appointment.reasons,
+        otherReason: appointment.otherReason,
         estimatedPrice: appointment.estimatedPrice ?? reasonEstimates[appointment.reason] ?? 0,
         treatmentType: appointment.treatmentType,
         description: appointment.description,
@@ -436,6 +451,8 @@ function onEventClick(info) {
     cedula: event.extendedProps.cedula,
     status: event.extendedProps.status,
     reason: event.extendedProps.reason,
+    reasons: event.extendedProps.reasons,
+    otherReason: event.extendedProps.otherReason,
     estimatedPrice: event.extendedProps.estimatedPrice,
     patientId: event.extendedProps.patientId,
     patientCode: event.extendedProps.patientCode,
@@ -490,6 +507,25 @@ function notify(type, message) {
   $q.notify({ type, message, position: 'top', timeout: 2800 })
 }
 
+async function loadDentists() {
+  try {
+    const response = await api('/v1/directory/dentists')
+    dentists.value = response.map((user) => {
+      const fullName = String(user.full_name || '').trim()
+      const existingTitle = fullName.match(/^(dra?\.?)\s+/i)?.[1]
+      const name = fullName.replace(/^(?:dra\.?|dr\.?)\s*/i, '')
+      const title = user.gender === 'femenino' ? 'Dra.'
+        : user.gender === 'masculino' ? 'Dr.'
+          : existingTitle || 'Dr.'
+      return { id: user.id, name: `${title} ${name}` }
+    })
+  } catch (error) {
+    dentists.value = []
+    notify('negative', 'No se pudo cargar el directorio de médicos.')
+    console.error('No se pudieron cargar los médicos', error)
+  }
+}
+
 function choosePatient(patient) {
   appointmentForm.value.patient = patient
   patientSearch.value = patient.fullName
@@ -502,10 +538,6 @@ function clearSelectedPatient() {
   patientSearch.value = ''
   patientSearchTerm.value = ''
   patientSearchOpen.value = true
-}
-
-function updateReasonEstimate(reason) {
-  appointmentForm.value.estimatedPrice = reasonEstimates[reason] ?? 0
 }
 
 function clockValue(date) {
@@ -561,6 +593,9 @@ function appointmentToForm(appointment) {
       name: appointment.patientName,
       cedula: appointment.cedula,
     })
+  const storedReasons = Array.isArray(appointment.reasons) && appointment.reasons.length
+    ? appointment.reasons
+    : null
   const reasonIsKnown = reasons.includes(appointment.reason)
   return {
     patient,
@@ -568,10 +603,9 @@ function appointmentToForm(appointment) {
     startTime: clockValue(appointment.start),
     endTime: clockValue(appointment.end),
     dentistId: appointment.dentistId || '',
-    reason: reasonIsKnown ? appointment.reason : 'Otro',
-    otherReason: reasonIsKnown ? '' : appointment.reason,
+    reasons: storedReasons || [reasonIsKnown ? appointment.reason : 'Otro'],
+    otherReason: appointment.otherReason || (storedReasons || reasonIsKnown ? '' : appointment.reason),
     treatmentType: appointment.treatmentType || '',
-    estimatedPrice: Number(appointment.estimatedPrice ?? reasonEstimates[appointment.reason] ?? 0),
     description: appointment.description || '',
     observations: appointment.observations || '',
     status: appointment.status || 'confirmada',
@@ -642,12 +676,18 @@ function validateAppointmentForm({ ignoreAppointmentId } = {}) {
     notify('warning', 'El horario de atención es de 8:00 a. m. a 5:00 p. m.')
     return null
   }
-  if (current.reason === 'Otro' && !current.otherReason.trim()) {
+  if (!current.reasons.length) {
+    notify('warning', 'Selecciona al menos un motivo de consulta.')
+    return null
+  }
+  if (current.reasons.includes('Otro') && !current.otherReason.trim()) {
     notify('warning', 'Especifica el motivo de consulta.')
     return null
   }
-  const dentistName = dentists.find((dentist) => dentist.id === current.dentistId)?.name || ''
-  const reason = current.reason === 'Otro' ? current.otherReason.trim() : current.reason
+  const dentistName = dentists.value.find((dentist) => dentist.id === current.dentistId)?.name || ''
+  const reason = current.reasons
+    .map((item) => item === 'Otro' ? current.otherReason.trim() : item)
+    .join(' · ')
   const isBlocking = (appointment) => !['cancelada', 'reprogramada', 'atendida'].includes(appointment.status)
   const overlap = appointments.value.find((appointment) => {
     if (appointment.id === ignoreAppointmentId || !isBlocking(appointment)) return false
@@ -668,7 +708,7 @@ function validateAppointmentForm({ ignoreAppointmentId } = {}) {
 function appointmentFromForm({ id, status, rescheduledFromId = null, extra = {} }) {
   const current = appointmentForm.value
   const patient = current.patient
-  const dentist = dentists.find((item) => item.id === current.dentistId)
+  const dentist = dentists.value.find((item) => item.id === current.dentistId)
   const isRescheduling = appointmentMode.value === 'reschedule'
     || (appointmentMode.value === 'edit' && current.status === 'reprogramada'
       && selectedAppointment.value?.status !== 'reprogramada')
@@ -691,8 +731,10 @@ function appointmentFromForm({ id, status, rescheduledFromId = null, extra = {} 
     dentistId: current.dentistId,
     dentistName: dentist?.name || validated.dentistName,
     reason: validated.reason,
+    reasons: [...current.reasons],
+    otherReason: current.otherReason.trim(),
     treatmentType: current.treatmentType.trim(),
-    estimatedPrice: Math.max(0, Number(current.estimatedPrice) || 0),
+    estimatedPrice: estimatedPriceTotal.value,
     description: current.description.trim(),
     observations: current.observations.trim(),
     status,
@@ -839,6 +881,31 @@ async function confirmCancellation() {
     cancelTarget.value = null
     cancelFromEdit.value = false
     notify('positive', 'La cita fue cancelada y permanece en el historial.')
+    promptHideCancelledAppointment(cancelledAppointment)
+  }
+}
+
+function promptHideCancelledAppointment(appointment) {
+  $q.dialog({
+    title: '¿Quitar la cita del calendario?',
+    message: `La cita de ${appointment.patientName} quedó cancelada. Puedes ocultarla del calendario; se conservará en el historial y los reportes.`,
+    cancel: { label: 'Dejar visible', flat: true },
+    ok: { label: 'Quitar del calendario', color: 'negative' },
+    persistent: true,
+  }).onOk(() => {
+    hideCancelledAppointment(appointment.id)
+  })
+}
+
+async function hideCancelledAppointment(appointmentId) {
+  const target = appointments.value.find((appointment) => appointment.id === appointmentId)
+  if (!target || target.status !== 'cancelada') return
+  const hiddenAt = new Date().toISOString()
+  const next = appointments.value.map((appointment) => appointment.id === appointmentId
+    ? { ...appointment, hiddenFromCalendar: true, hiddenFromCalendarAt: hiddenAt }
+    : appointment)
+  if (await commitAppointments(next)) {
+    notify('positive', 'La cita se quitó del calendario y sigue disponible en los reportes.')
   }
 }
 
@@ -1127,17 +1194,37 @@ const calendarOptions = {
               <q-input v-model="appointmentForm.date" dark outlined dense type="date" label="Fecha" stack-label
                 class="appointment-input" />
               <q-select v-model="appointmentForm.dentistId" dark outlined dense emit-value map-options
-                :options="dentistOptions" label="Odontólogo responsable" class="appointment-input" />
+                :options="dentistOptions" label="Odontólogo responsable" hint="Médicos activos con género registrado"
+                class="appointment-input" />
               <q-input v-model="appointmentForm.startTime" dark outlined dense type="time" label="Hora de inicio"
                 stack-label class="appointment-input" />
               <q-input v-model="appointmentForm.endTime" dark outlined dense type="time" label="Hora de finalización"
                 stack-label class="appointment-input" />
-              <q-select v-model="appointmentForm.reason" dark outlined dense emit-value map-options :options="reasonOptions"
-                label="Motivo de consulta" class="appointment-input" @update:model-value="updateReasonEstimate" />
-              <q-input v-model.number="appointmentForm.estimatedPrice" dark outlined dense type="number" min="0"
-                step="0.01" prefix="$" label="Costo estimado (USD)" hint="Tarifa provisional editable"
+              <q-select v-model="appointmentForm.reasons" dark outlined dense multiple use-chips emit-value map-options
+                :options="reasonOptions" label="Motivos de consulta" class="appointment-input">
+                <template #option="scope">
+                  <q-item v-bind="scope.itemProps" class="reason-option-row">
+                    <q-item-section side>
+                      <q-checkbox :model-value="scope.selected" color="teal-4"
+                        @click.stop="scope.toggleOption(scope.opt)" />
+                    </q-item-section>
+                    <q-item-section>
+                      <q-item-label>{{ scope.opt.label.split(' · ')[0] }}</q-item-label>
+                      <q-item-label caption>{{ scope.opt.label.split(' · ')[1] }}</q-item-label>
+                    </q-item-section>
+                  </q-item>
+                </template>
+                <template #selected-item="scope">
+                  <q-chip removable dense color="teal-9" text-color="white" class="reason-chip"
+                    @remove="scope.removeAtIndex(scope.index)">
+                    {{ scope.opt.label.split(' · ')[0] }}
+                  </q-chip>
+                </template>
+              </q-select>
+              <q-input :model-value="formatMoney(estimatedPriceTotal)" dark outlined dense readonly
+                label="Costo estimado total (USD)" hint="Se calcula sumando los motivos seleccionados"
                 class="appointment-input" />
-              <q-input v-if="appointmentForm.reason === 'Otro'" v-model="appointmentForm.otherReason" dark outlined
+              <q-input v-if="appointmentForm.reasons.includes('Otro')" v-model="appointmentForm.otherReason" dark outlined
                 dense label="Especifica el motivo" class="appointment-input" />
               <q-input v-model="appointmentForm.treatmentType" dark outlined dense label="Tipo de tratamiento"
                 class="appointment-input" />

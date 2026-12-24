@@ -1,9 +1,8 @@
 /**
  * Sesión y cliente HTTP de la API de SmileOS.
  *
- * - El token de acceso (15 min) vive solo en memoria.
- * - El token de refresco (7 días, un solo uso) se guarda en localStorage y se rota en
- *   cada renovación.
+ * - Los tokens de acceso y refresco viven solo en memoria; una recarga exige iniciar sesión.
+ * - Se elimina el token persistente usado por versiones anteriores.
  * - Ante un 401 se renueva la sesión una vez y se reintenta la petición. Las renovaciones
  *   se serializan: dos renovaciones simultáneas con el mismo token disparan la detección
  *   de reuso del backend y cierran todas las sesiones.
@@ -12,12 +11,19 @@
  */
 import { reactive } from 'vue'
 
-const REFRESH_KEY = 'smileos.refresh_token'
+const LEGACY_REFRESH_KEY = 'smileos.refresh_token'
 
 const state = reactive({ user: null, accessToken: null })
 
 let apiBase = '/api'
 let refreshing = null
+let refreshToken = null
+
+try {
+  localStorage.removeItem(LEGACY_REFRESH_KEY)
+} catch {
+  // El almacenamiento puede no estar disponible, por ejemplo durante SSR.
+}
 
 export class ApiError extends Error {
   constructor(status, code, message) {
@@ -34,19 +40,15 @@ export const isAuthenticated = () => state.user !== null
 export const hasRole = (role) => state.user?.roles?.includes(role) ?? false
 
 function readRefreshToken() {
-  try {
-    return localStorage.getItem(REFRESH_KEY)
-  } catch {
-    return null
-  }
+  return refreshToken
 }
 
 function writeRefreshToken(token) {
+  refreshToken = token || null
   try {
-    if (token) localStorage.setItem(REFRESH_KEY, token)
-    else localStorage.removeItem(REFRESH_KEY)
+    localStorage.removeItem(LEGACY_REFRESH_KEY)
   } catch {
-    // Almacenamiento no disponible (modo privado, etc.): la sesión dura hasta recargar.
+    // La sesión continúa en memoria aunque el almacenamiento no esté disponible.
   }
 }
 
@@ -163,15 +165,5 @@ export async function logout() {
     // El cierre local no depende de que el servidor responda.
   } finally {
     clearSession()
-  }
-}
-
-/** Al abrir la aplicación: si hay un token de refresco guardado, recupera la sesión. */
-export async function restoreSession() {
-  if (!readRefreshToken()) return
-  try {
-    await refreshSession()
-  } catch {
-    // Token vencido o revocado: se pedirá iniciar sesión.
   }
 }

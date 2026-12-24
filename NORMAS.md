@@ -17,16 +17,27 @@ https://claude.ai/artifact/FfctBmqCTqHycG4eZzWmPc
   descripciones de pull request o código.
 - **Ramas**: `main` es la estable; solo recibe cambios por pull request desde `cc/dev`, con
   el autor del frontend informado. Se trabaja en `cc/dev`; cada función sale de ella en una
-  rama `cc/feat-<módulo>` y vuelve por pull request. Una pantalla que no elaboró el autor del
+  rama `cc/feat-<módulo>`; la rama se sube al repositorio (evidencia y trazabilidad) y vuelve a
+  `cc/dev` con una fusión `--no-ff` cuando el sprint está completo y todas las verificaciones
+  pasan. `cc/dev` es la rama de integración: ahí se hacen las pruebas manuales antes del pull
+  request a `main`. Una pantalla que no elaboró el autor del
   frontend se mantiene en su rama `cc/feat-*` y no se promueve a `main` hasta que él la adopte
   (ADR-0006). Los cambios que lleguen a `main` se incorporan de vuelta a `cc/dev` con una fusión.
 - **Antes de cada commit**, desde `backend/`: `uv run ruff check .`,
   `uv run ruff format --check .`, `uv run mypy app tests` y `uv run pytest`
   (cobertura mínima 80 %). Desde `frontend/`: `npm run lint`.
-- **Documentación**: una decisión de arquitectura nueva lleva un ADR en `docs/adr/`; al
-  cerrar un sprint se agrega su entrada en `docs/sprints/` con los siete puntos de la
-  plantilla (objetivo, decisiones, cambios, pruebas, problemas y soluciones, evidencia,
-  pendientes) y se refleja en el documento de la tesis.
+- **Documentación**: una decisión de arquitectura nueva lleva un ADR en `docs/adr/`.
+  `docs/sprints/` registra **solo lo que ya entró a `main`**, porque es lo probado: la entrada
+  de un sprint, con los siete puntos de la plantilla (objetivo, decisiones, cambios, pruebas,
+  problemas y soluciones, evidencia, pendientes), se escribe cuando su pull request a `main` se
+  fusiona, y entonces se refleja en el documento de la tesis. Las entradas S0, S1 y S1b se
+  escribieron antes de esta regla.
+- **Notas de desarrollo (`dev-notas/`)**: viven solo en `cc/dev` y nunca llegan a `main`; el
+  pull request de `cc/dev` a `main` las excluye (la receta está al inicio de
+  `dev-notas/guia-de-pruebas.md`). Son dos documentos acumulativos:
+  `dev-notas/guia-de-pruebas.md` (por sprint: qué cambió, cómo probarlo y qué se espera) y
+  `dev-notas/decisiones-abiertas.md` (cada **[POR CONFIRMAR]**: qué falta decidir, quién
+  decide, el valor provisional y dónde está el detalle).
 - **No inventar**: lo que no está confirmado se marca **[POR CONFIRMAR]**. No citar
   fuentes bibliográficas que no se hayan verificado.
 - **Redacción de la tesis**: forma impersonal.

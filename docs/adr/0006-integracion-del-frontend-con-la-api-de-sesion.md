@@ -1,6 +1,6 @@
 # ADR-0006 — Integración del frontend con la API de sesión y promoción a `main`
 
-- Estado: aceptada (2026-11-28); el almacenamiento de los tokens queda **[POR CONFIRMAR]** con el autor del frontend
+- Estado: aceptada (2026-11-30); los tokens de sesión solo viven en memoria
 - Complementa: [ADR-0004](0004-autenticacion-propia-jwt-y-refresh-rotativo.md) y [ADR-0002](0002-perfiles-local-y-nube.md)
 
 ## Contexto
@@ -15,7 +15,7 @@ construidas por el autor del frontend, y que `main` pudiera recibir esa base.
 
 | Decisión | Motivo |
 | --- | --- |
-| El token de acceso (15 min) se mantiene **solo en memoria**; el token de refresco (7 días) se guarda en `localStorage` | Un script malicioso (XSS) no encuentra el token de acceso en el almacenamiento; el refresco permite conservar la sesión al recargar. Tiene un compromiso conocido: un XSS podría leer el refresco |
+| Los tokens de acceso y refresco se mantienen **solo en memoria**; no hay restauración automática al iniciar | El usuario debe autenticarse al abrir la aplicación y los tokens desaparecen al recargar o cerrar la pestaña |
 | Las renovaciones se **serializan** (una sola en curso) | Dos renovaciones simultáneas con el mismo token activan la detección de reuso del backend y cierran todas las sesiones |
 | Ante un 401 se renueva la sesión **una vez** y se reintenta la petición | Evita errores por vencimiento del acceso sin intervención de la persona |
 | Sin dependencias nuevas: cliente HTTP con `fetch` | Menos superficie y nada que actualizar; el cliente ocupa unas 150 líneas |
@@ -37,10 +37,8 @@ construidas por el autor del frontend, y que `main` pudiera recibir esa base.
 
 ## Consecuencias
 
-- Con dos pestañas abiertas, cada renovación rota el token guardado; la pestaña que use un token
-  ya rotado recibe un rechazo y debe iniciar sesión de nuevo.
+- Cada pestaña mantiene su sesión en memoria; al abrir una pestaña nueva, recargar o cerrar y
+  volver a abrir la aplicación, se debe iniciar sesión de nuevo.
 - Si el frontend se sirve desde otro origen (nube), `config.json` debe apuntar a la API y el
   backend debe permitir ese origen en `CORS_ORIGINS`.
-- Dónde guardar el token de refresco (memoria o `localStorage`) se decide de forma definitiva
-  con el autor del frontend **[POR CONFIRMAR]**.
 - El inicio de sesión usa el **correo** como identificador, no un nombre de usuario.

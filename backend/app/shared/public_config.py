@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from app.shared.config import Settings
 
-router = APIRouter(prefix="/api/v1/config", tags=["system"])
+router = APIRouter(prefix="/api/v1/config", tags=["sistema"])
 
 
 class Features(BaseModel):
@@ -19,7 +19,7 @@ class PublicConfig(BaseModel):
     features: Features
 
 
-@router.get("/public")
+@router.get("/public", summary="Leer la configuración pública de la clínica")
 async def public_config(request: Request) -> PublicConfig:
     settings: Settings = request.app.state.settings
     return PublicConfig(

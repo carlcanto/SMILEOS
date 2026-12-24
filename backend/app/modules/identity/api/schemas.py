@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.modules.identity.application.auth import AuthSession
-from app.modules.identity.domain.entities import Role, User
+from app.modules.identity.domain.entities import Gender, Role, User
 
 # Validación deliberadamente simple: un correo interno como admin@clinica.local es válido.
 Email = Annotated[
@@ -37,22 +37,30 @@ class ChangePasswordRequest(BaseModel):
     new_password: Password
 
 
+class ResetPasswordRequest(BaseModel):
+    new_password: Password
+
+
 class CreateUserRequest(BaseModel):
     email: Email
     full_name: FullName
     password: Password
     roles: Annotated[list[Role], Field(min_length=1)]
+    # Obligatorio solo para odontólogos: lo exige el caso de uso (gender_required).
+    gender: Gender | None = None
 
 
 class UpdateUserRequest(BaseModel):
     full_name: FullName | None = None
     roles: Annotated[list[Role], Field(min_length=1)] | None = None
+    gender: Gender | None = None
 
 
 class UserOut(BaseModel):
     id: UUID
     email: str
     full_name: str
+    gender: Gender | None
     roles: list[Role]
     is_active: bool
     last_login_at: datetime | None
@@ -64,11 +72,18 @@ class UserOut(BaseModel):
             id=user.id,
             email=user.email,
             full_name=user.full_name,
+            gender=user.gender,
             roles=sorted(user.roles),
             is_active=user.is_active,
             last_login_at=user.last_login_at,
             created_at=user.created_at,
         )
+
+
+class DentistOut(BaseModel):
+    id: UUID
+    full_name: str
+    gender: Gender | None
 
 
 class TokenResponse(BaseModel):

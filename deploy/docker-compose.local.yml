@@ -13,8 +13,30 @@ x-backend-env: &backend-env
   REFRESH_TOKEN_DAYS: ${REFRESH_TOKEN_DAYS:-7}
   STORAGE_BACKEND: local
   STORAGE_LOCAL_PATH: /srv/uploads
+  MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-20}
+  CLINIC_NAME: ${CLINIC_NAME:-Clínica dental}
+  CLINIC_TAX_ID: ${CLINIC_TAX_ID:-}
+  CLINIC_ADDRESS: ${CLINIC_ADDRESS:-}
+  CLINIC_PHONE: ${CLINIC_PHONE:-}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FROM: ${SMTP_FROM:-}
+  SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+  SMTP_SSL: ${SMTP_SSL:-false}
+  NOTIFICATION_MAX_ATTEMPTS: ${NOTIFICATION_MAX_ATTEMPTS:-20}
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
   WORKER_POLL_SECONDS: ${WORKER_POLL_SECONDS:-30}
+  CLINIC_TIMEZONE: ${CLINIC_TIMEZONE:-America/Panama}
+  LOGIN_MAX_FAILURES: ${LOGIN_MAX_FAILURES:-5}
+  LOGIN_IP_MAX_FAILURES: ${LOGIN_IP_MAX_FAILURES:-30}
+  LOGIN_WINDOW_MINUTES: ${LOGIN_WINDOW_MINUTES:-15}
+  LOGIN_LOCKOUT_MINUTES: ${LOGIN_LOCKOUT_MINUTES:-15}
+  # nginx llega desde la red interna de Docker: se cree su X-Forwarded-For.
+  TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12,192.168.0.0/16,10.0.0.0/8}
+  API_DOCS: ${API_DOCS:-true}
+  AUDIT_READS: ${AUDIT_READS:-false}
 
 services:
   db:
@@ -37,6 +59,9 @@ services:
       context: ../backend
     image: smileos-backend:local
     restart: unless-stopped
+    # Expone la API solo en la computadora local para usar quasar dev con la misma base de datos.
+    ports:
+      - "127.0.0.1:${API_PORT:-8001}:8000"
     environment: *backend-env
     volumes:
       - uploads:/srv/uploads
@@ -78,7 +103,7 @@ services:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost/"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
       interval: 10s
       timeout: 3s
       retries: 5
