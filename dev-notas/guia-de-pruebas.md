@@ -1797,8 +1797,10 @@ comportamiento.
 ### Qué cambió
 
 Un flujo nuevo de GitHub Actions, `.github/workflows/keepalive.yml`. Llama a
-`https://smileos-api.onrender.com/health/ready` tres veces seguidas, todos los días a las
-13:00 UTC (8:00 en Panamá). Al principio corría solo lunes, miércoles y viernes; el 23 de
+`https://smileos-api.onrender.com/health/ready` tres veces seguidas, dos veces al día, a
+las 13:17 y 01:17 UTC (8:17 AM y 8:17 PM en Panamá). El 25 de diciembre GitHub no ejecutó la
+corrida de las 13:00 UTC: en horas de mucha carga retrasa o descarta corridas programadas,
+sobre todo al inicio de cada hora, por eso se usa el minuto 17 y dos horarios. Al principio corría solo lunes, miércoles y viernes; el 23 de
 diciembre Supabase avisó por correo que pausaría el proyecto por poca actividad, y su guía pide
 unas cuantas consultas a la base cada día. Esa llamada despierta la API de Render (se duerme a los 15 minutos sin
 visitas) y hace un `SELECT 1` en la base, para que Supabase no pause el proyecto (lo pausa tras
@@ -1821,4 +1823,4 @@ Límites de GitHub que hay que tener presentes:
 2. **Se espera:** el paso termina en verde y muestra
    `{"status":"ok","database":"up","profile":"cloud"}`. En los logs de Render aparece la
    petición `GET /health/ready` con 200.
-3. Una vez en `main`, **Run workflow** permite lanzarlo a mano; todos los días corre solo.
+3. Una vez en `main`, **Run workflow** permite lanzarlo a mano; corre solo dos veces al día.
